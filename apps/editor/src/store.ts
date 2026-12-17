@@ -37,6 +37,24 @@ function mapSprite(project: ProjectDoc, spriteId: string, update: (sprite: Sprit
   };
 }
 
+/** 收集工程中仍被造型 / 声音引用的 assetId（共享 assetId 只要被任一角色引用就保留） */
+function referencedAssetIds(project: ProjectDoc): Set<string> {
+  const ids = new Set<string>();
+  for (const sprite of project.sprites) {
+    for (const costume of sprite.costumes) ids.add(costume.assetId);
+    for (const sound of sprite.sounds) ids.add(sound.assetId);
+  }
+  return ids;
+}
+
+/** 回收未被任何造型 / 声音引用的孤儿素材，避免 base64 素材只增不减、本地库持续膨胀 */
+function gcAssets(project: ProjectDoc): ProjectDoc {
+  const referenced = referencedAssetIds(project);
+  const hasOrphan = project.assets.some((asset) => !referenced.has(asset.id));
+  if (!hasOrphan) return project;
+  return { ...project, assets: project.assets.filter((asset) => referenced.has(asset.id)) };
+}
+
 /** 新增素材（造型/声音）时从前端传入的数据 */
 export interface NewAsset {
   name: string;
@@ -171,8 +189,9 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
     const sprites = current.project.sprites.filter((sprite) => sprite.id !== spriteId);
     const workspaces = { ...current.workspaces };
     delete workspaces[spriteId];
+    const nextProject = gcAssets(touched({ ...current.project, sprites }));
     set({
-      project: touched({ ...current.project, sprites }),
+      project: nextProject,
       selectedSpriteId: current.selectedSpriteId === spriteId ? sprites[0]?.id ?? '' : current.selectedSpriteId,
       workspaces,
     });
@@ -276,14 +295,13 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       ),
     })),
   removeCostume: (spriteId, index) =>
-    set((current) => ({
-      project: touched(
-        mapSprite(current.project, spriteId, (sprite) => {
-          if (sprite.costumes.length <= 1) return sprite;
-          return { ...sprite, costumes: sprite.costumes.filter((_, i) => i !== index) };
-        }),
-      ),
-    })),
+    set((current) => {
+      const next = mapSprite(current.project, spriteId, (sprite) => {
+        if (sprite.costumes.length <= 1) return sprite;
+        return { ...sprite, costumes: sprite.costumes.filter((_, i) => i !== index) };
+      });
+      return { project: touched(gcAssets(next)) };
+    }),
   moveCostume: (spriteId, index, delta) =>
     set((current) => ({
       project: touched(
@@ -319,14 +337,13 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       ),
     })),
   removeSound: (spriteId, soundId) =>
-    set((current) => ({
-      project: touched(
-        mapSprite(current.project, spriteId, (sprite) => ({
-          ...sprite,
-          sounds: sprite.sounds.filter((sound) => sound.id !== soundId),
-        })),
-      ),
-    })),
+    set((current) => {
+      const next = mapSprite(current.project, spriteId, (sprite) => ({
+        ...sprite,
+        sounds: sprite.sounds.filter((sound) => sound.id !== soundId),
+      }));
+      return { project: touched(gcAssets(next)) };
+    }),
   addVariable: () => {
     const current = get();
     const variableId = uniqueId('var', current.project.variables.map((variable) => variable.id));

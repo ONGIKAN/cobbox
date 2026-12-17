@@ -323,7 +323,7 @@ dependencies = [
 
 [[package]]
 name = "cobbox-game-player"
-version = "0.17.0"
+version = "0.17.1"
 dependencies = [
  "tauri",
  "tauri-build",

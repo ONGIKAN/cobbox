@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import type { SpriteDef } from '@cobbox/project';
 import { ASSET_MIME, openAssetLibrary } from './AssetLibrary';
 import { useEditorStore } from '../store';
+import { confirmRemoveSprite } from '../confirm-remove';
 
 /**
  * 编辑器「无限画布」：以舞台中心 (0,0) 为原点的世界坐标视图。
@@ -52,7 +53,6 @@ export function WorldCanvas() {
   const selectSprite = useEditorStore((state) => state.selectSprite);
   const updateSprite = useEditorStore((state) => state.updateSprite);
   const addSpriteFromAsset = useEditorStore((state) => state.addSpriteFromAsset);
-  const removeSprite = useEditorStore((state) => state.removeSprite);
   const duplicateSprite = useEditorStore((state) => state.duplicateSprite);
 
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -420,7 +420,7 @@ export function WorldCanvas() {
               className="is-danger"
               data-testid="ctx-delete"
               onClick={() => {
-                removeSprite(menu.spriteId);
+                confirmRemoveSprite(menu.spriteId);
                 setMenu(null);
               }}
             >

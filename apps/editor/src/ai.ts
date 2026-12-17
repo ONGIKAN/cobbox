@@ -49,7 +49,7 @@ export function hasAiConfig(config: AiConfig = readAiConfig()): boolean {
   return Boolean(config.apiKey && config.model && config.baseUrl);
 }
 
-export type AiErrorCode = 'no-config' | 'network' | 'http' | 'format';
+export type AiErrorCode = 'no-config' | 'network' | 'timeout' | 'http' | 'format';
 
 export class AiError extends Error {
   code: AiErrorCode;
@@ -60,6 +60,29 @@ export class AiError extends Error {
     this.code = code;
     this.status = status;
   }
+}
+
+/** AI 请求默认超时（毫秒）：超时后以 AiError('timeout') 兜底，避免 loading 一直卡住 */
+const AI_REQUEST_TIMEOUT_MS = 20_000;
+
+/** 合并外部 AbortSignal 与内部超时定时器；外部主动取消不视为超时 */
+function mergeAbortSignal(external: AbortSignal | undefined, timeoutMs: number): {
+  controller: AbortController;
+  cleanup: () => void;
+  isTimeout: () => boolean;
+} {
+  const controller = new AbortController();
+  let timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  const onExternalAbort = (): void => controller.abort();
+  external?.addEventListener('abort', onExternalAbort);
+  return {
+    controller,
+    cleanup: () => {
+      window.clearTimeout(timer);
+      external?.removeEventListener('abort', onExternalAbort);
+    },
+    isTimeout: () => controller.signal.aborted && !external?.aborted,
+  };
 }
 
 const SYSTEM_PROMPT = [
@@ -97,6 +120,7 @@ interface ChatResponse {
 export async function requestAiText(config: AiConfig, prompt: string, signal?: AbortSignal): Promise<string> {
   if (!hasAiConfig(config)) throw new AiError('no-config', 'AI API is not configured');
   const endpoint = `${config.baseUrl.replace(/\/+$/, '')}/chat/completions`;
+  const merged = mergeAbortSignal(signal, AI_REQUEST_TIMEOUT_MS);
   let response: Response;
   try {
     response = await fetch(endpoint, {
@@ -110,22 +134,33 @@ export async function requestAiText(config: AiConfig, prompt: string, signal?: A
           { role: 'user', content: prompt },
         ],
       }),
-      signal,
+      signal: merged.controller.signal,
     });
   } catch (error) {
+    merged.cleanup();
+    if (signal?.aborted) throw new AiError('network', error instanceof Error ? error.message : 'network error');
+    if (merged.isTimeout()) throw new AiError('timeout', 'request timed out');
     throw new AiError('network', error instanceof Error ? error.message : 'network error');
   }
+  merged.cleanup();
   if (!response.ok) {
     let detail = '';
+    const status = response.status;
     try {
       const data = (await response.json()) as ChatResponse;
       detail = data.error?.message ?? '';
     } catch {
-      // ignore body parse errors
+      // 响应体非 JSON，忽略解析错误，状态码仍保留
     }
-    throw new AiError('http', detail || `HTTP ${response.status}`, response.status);
+    throw new AiError('http', detail || `HTTP ${status}`, status);
   }
-  const data = (await response.json()) as ChatResponse;
+  let data: ChatResponse;
+  try {
+    const rawText = await response.text();
+    data = rawText.trim() ? (JSON.parse(rawText) as ChatResponse) : {};
+  } catch {
+    throw new AiError('format', 'response body is not valid JSON');
+  }
   const content = data.choices?.[0]?.message?.content;
   if (!content) throw new AiError('format', 'empty response');
   return content;
@@ -135,15 +170,20 @@ export async function requestAiText(config: AiConfig, prompt: string, signal?: A
 export async function testAiConnection(config: AiConfig, signal?: AbortSignal): Promise<void> {
   if (!hasAiConfig(config)) throw new AiError('no-config', 'AI API is not configured');
   const endpoint = `${config.baseUrl.replace(/\/+$/, '')}/models`;
+  const merged = mergeAbortSignal(signal, AI_REQUEST_TIMEOUT_MS);
   let response: Response;
   try {
     response = await fetch(endpoint, {
       headers: { authorization: `Bearer ${config.apiKey}` },
-      signal,
+      signal: merged.controller.signal,
     });
   } catch (error) {
+    merged.cleanup();
+    if (signal?.aborted) throw new AiError('network', error instanceof Error ? error.message : 'network error');
+    if (merged.isTimeout()) throw new AiError('timeout', 'request timed out');
     throw new AiError('network', error instanceof Error ? error.message : 'network error');
   }
+  merged.cleanup();
   if (response.status === 401 || response.status === 403) {
     throw new AiError('http', 'unauthorized', response.status);
   }

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AssetDef } from '@cobbox/project';
 import { useEditorStore } from '../store';
-import { readSettings } from '../settings';
+import { confirmRemoveSprite } from '../confirm-remove';
 import { NumberInput } from './NumberInput';
 import { uploadToAsset, type UploadAsset } from '../uploads';
 
@@ -18,7 +18,6 @@ export function Inspector() {
   const addSound = useEditorStore((state) => state.addSound);
   const renameSound = useEditorStore((state) => state.renameSound);
   const removeSound = useEditorStore((state) => state.removeSound);
-  const removeSprite = useEditorStore((state) => state.removeSprite);
   const duplicateSprite = useEditorStore((state) => state.duplicateSprite);
   const setSpriteGroup = useEditorStore((state) => state.setSpriteGroup);
   const [previewing, setPreviewing] = useState<string | null>(null);
@@ -288,10 +287,7 @@ export function Inspector() {
           className="btn btn-danger"
           data-testid="delete-sprite"
           disabled={project.sprites.length <= 1}
-          onClick={() => {
-            const settings = readSettings();
-            if (!settings.confirmDelete || window.confirm(t('sprites.confirmDelete'))) removeSprite(sprite.id);
-          }}
+          onClick={() => confirmRemoveSprite(sprite.id)}
         >
           {t('sprites.delete')}
         </button>

@@ -174,11 +174,14 @@ function describeError(cause: unknown, t: (key: string) => string): string {
     const map: Record<AiErrorCode, string> = {
       'no-config': 'ai.notConfigured',
       network: 'ai.errorNetwork',
+      timeout: 'ai.errorTimeout',
       http: cause.status === 401 || cause.status === 403 ? 'ai.errorAuth' : 'ai.errorHttp',
       format: 'ai.errorFormat',
     };
     const base = t(map[cause.code]);
-    return cause.message && cause.code !== 'no-config' ? `${base}（${cause.message}）` : base;
+    if (cause.code === 'http' && cause.status) return `${base}（HTTP ${cause.status}）`;
+    if (cause.code === 'format' && cause.message) return `${base}（${cause.message}）`;
+    return base;
   }
   return t('ai.errorUnknown');
 }

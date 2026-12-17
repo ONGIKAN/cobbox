@@ -20,6 +20,7 @@ import { AssetLibrary, onAssetLibrary } from './components/AssetLibrary';
 import { PaneSplitter } from './components/PaneSplitter';
 import { onNewProjectDialog } from './new-project';
 import { onInputSettings } from './input-settings';
+import { confirmRemoveSprite } from './confirm-remove';
 import { useCompact, type MobileTab } from './useCompact';
 import { redo, resetHistory, startHistory, undo } from './history';
 
@@ -206,7 +207,7 @@ export function App({ projectId }: { projectId: string }) {
       const state = useEditorStore.getState();
       if (state.project.sprites.length <= 1) return;
       event.preventDefault();
-      state.removeSprite(state.selectedSpriteId);
+      confirmRemoveSprite(state.selectedSpriteId);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);

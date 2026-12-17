@@ -28,7 +28,7 @@
       <a class="brand" href="./">
         <img class="brand-logo" src="./assets/logo.svg" alt="" />
         <span class="brand-name">CobBox</span>
-        <span class="brand-ver" title="当前稳定版">v0.17.0</span>
+        <span class="brand-ver" title="当前稳定版">v0.17.1</span>
       </a>
       <nav class="site-nav">
         <a href="#features"><span class="zh">功能</span><span class="en">Features</span></a>
@@ -210,8 +210,8 @@
         <p class="eyebrow">Download</p>
         <h2><span class="zh">下载安装包</span><span class="en">Get the apps</span></h2>
         <p class="section-sub">
-          <span class="zh">Windows 与安卓安装包由 GitHub Releases 提供，均为 v0.17.0 稳定版构建；桌面版可直接导出可双击运行的 Windows 游戏 EXE，作品保存在本机，工程以 .gproj 落盘，离线也能玩。</span>
-          <span class="en">Windows and Android builds ship through GitHub Releases, both from the v0.17.0 stable build. The desktop app can export a standalone Windows game EXE. Projects live on your machine as .gproj files — fully offline.</span>
+          <span class="zh">Windows 与安卓安装包由 GitHub Releases 提供，均为 v0.17.1 稳定版构建；桌面版可直接导出可双击运行的 Windows 游戏 EXE，作品保存在本机，工程以 .gproj 落盘，离线也能玩。</span>
+          <span class="en">Windows and Android builds ship through GitHub Releases, both from the v0.17.1 stable build. The desktop app can export a standalone Windows game EXE. Projects live on your machine as .gproj files — fully offline.</span>
         </p>
         <div class="download-grid">
           <article class="download-card">
@@ -427,6 +427,20 @@ npm run dev   # http://127.0.0.1:5183</code></pre>
         <h2><span class="zh">版本日志</span><span class="en">Release history</span></h2>
         <ol class="release-list">
           <li class="release is-current">
+            <div class="release-head">
+              <span class="release-ver">v0.17.1</span>
+              <span class="release-date"><time data-date="2026-12-18"></time></span>
+              <span class="release-tag is-stable"><span class="zh">稳定版</span><span class="en">stable</span></span>
+            </div>
+            <h4 class="release-title">AI 链路兜底 + 删除一致性 + 素材回收</h4>
+            <ul class="release-points">
+              <li><span class="zh">AI 请求加 20 秒超时，非 JSON / 空响应 / 非 2xx 统一包装成可读错误，不再把原始异常抛给用户</span><span class="en">AI requests time out after 20s; non-JSON, empty and non-2xx responses become readable errors instead of raw exceptions</span></li>
+              <li><span class="zh">设置弹窗「AI」标签页补全缺失的界面文案（中英文）</span><span class="en">Fill the missing Settings → AI tab label in both languages</span></li>
+              <li><span class="zh">快捷键、画布右键、检查器三处删除角色统一走同一确认逻辑，尊重「删除前确认」开关</span><span class="en">Keyboard, canvas context menu and inspector deletions share one confirm flow that respects the delete-confirmation setting</span></li>
+              <li><span class="zh">删除造型 / 声音 / 角色后回收未被引用的孤儿素材，共享素材保留，止住本地库只增不减</span><span class="en">Reclaim orphaned costumes/sounds/sprite assets after deletion; shared assets are kept, so local storage stops growing</span></li>
+            </ul>
+          </li>
+          <li class="release">
             <div class="release-head">
               <span class="release-ver">v0.17.0</span>
               <span class="release-date"><time data-date="2026-11-01"></time></span>
