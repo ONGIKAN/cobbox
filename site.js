@@ -9,46 +9,25 @@ const detect = () => {
   return languages.some((lang) => lang.toLowerCase().startsWith('zh')) ? 'zh-CN' : 'en';
 };
 
-// 版本日志日期：记录真实发布日期，浏览器打开时自动换算为「今天 / 昨天 / 七天内 / 七天之前」，站点无需每天更新。
-const parseDay = (value) => {
-  const [year, month, day] = value.split('-').map(Number);
-  return new Date(year, month - 1, day);
-};
+// 版本日志日期：逐条显示各版本的真实提交时间（北京时间），格式随语言切换。
+const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-const bucketLabel = (diff, lang) => {
-  if (lang === 'zh-CN') {
-    if (diff <= 0) return '今天';
-    if (diff === 1) return '昨天';
-    if (diff <= 7) return '七天内';
-    return '七天之前';
-  }
-  if (diff <= 0) return 'today';
-  if (diff === 1) return 'yesterday';
-  if (diff <= 7) return 'within 7 days';
-  return 'more than 7 days ago';
+const formatReleaseDate = (dateStr, timeStr, lang) => {
+  const [year, month, day] = dateStr.split('-').map(Number);
+  const clock = timeStr ? ` ${timeStr}` : '';
+  if (lang === 'en') return `${MONTHS_EN[month - 1]} ${day}, ${year}${clock ? ` ·${clock}` : ''}`;
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}${clock}`;
 };
 
 const renderReleaseDates = (lang) => {
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  let previousDate = '';
   document.querySelectorAll('.release').forEach((release) => {
     const node = release.querySelector('.release-date [data-date]');
     if (!node) return;
     const raw = node.dataset.date;
     if (!raw) return;
-    const date = parseDay(raw);
-    const diff = Math.round((today - date) / 86400000);
+    node.textContent = formatReleaseDate(raw, node.dataset.time || '', lang);
     const wrap = node.closest('.release-date');
-    if (raw === previousDate) {
-      // 相同发布日期的连续版本只显示一次
-      node.textContent = '';
-      if (wrap) wrap.style.display = 'none';
-    } else {
-      node.textContent = bucketLabel(diff, lang);
-      if (wrap) wrap.style.display = '';
-    }
-    previousDate = raw;
+    if (wrap) wrap.style.display = '';
   });
 };
 
