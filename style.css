@@ -20,11 +20,11 @@
   --text-faint: #8b8b93;
   --text-mute: #5c5c63;
 
-  /* 唯一强调色：青绿 */
-  --accent: #43c6a6;
-  --accent-strong: #5fd8bb;
-  --accent-soft: rgba(67, 198, 166, 0.12);
-  --on-accent: #101513;
+  /* 唯一强调色：暖橙 / 琥珀 */
+  --accent: #E8843C;
+  --accent-strong: #F79A57;
+  --accent-soft: rgba(232, 132, 60, 0.14);
+  --on-accent: #1a1008;
 
   /* 代码 */
   --code-bg: #1e1e22;
