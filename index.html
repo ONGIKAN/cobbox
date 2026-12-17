@@ -229,7 +229,7 @@
           <article class="download-card">
             <p class="download-os">Windows</p>
             <h3><span class="zh">便携版</span><span class="en">Portable</span></h3>
-            <p class="download-meta">Tauri · 免安装 · x64 · ~8.8 MB</p>
+            <p class="download-meta"><span class="zh">Tauri · 免安装 · x64 · ~8.8 MB</span><span class="en">Tauri · portable · x64 · ~8.8 MB</span></p>
             <p class="download-desc">
               <span class="zh">单文件绿色版，双击即用；请放在纯英文路径下（中文路径会导致 WebView2 无法创建窗口）。</span>
               <span class="en">Single-file, no install. Keep it on an ASCII-only path — WebView2 cannot create the window from a non-ASCII folder.</span>
@@ -242,7 +242,7 @@
           <article class="download-card">
             <p class="download-os">Android</p>
             <h3><span class="zh">APK</span><span class="en">APK</span></h3>
-            <p class="download-meta">Capacitor · debug 签名 · minSdk 23 · ~5.1 MB</p>
+            <p class="download-meta"><span class="zh">Capacitor · debug 签名 · minSdk 23 · ~5.1 MB</span><span class="en">Capacitor · debug-signed · minSdk 23 · ~5.1 MB</span></p>
             <p class="download-desc">
               <span class="zh">适用于 Android 6.0 及以上；因为是调试签名，安装时需要允许「未知来源」，正式上架版本会换成发布签名。</span>
               <span class="en">Android 6.0+. It is debug-signed, so allow installs from unknown sources; a release-signed build will follow when it hits the store.</span>
@@ -431,12 +431,13 @@ npm run dev   # http://127.0.0.1:5183</code></pre>
               <span class="release-date"><time data-date="2026-12-18"></time></span>
               <span class="release-tag is-stable"><span class="zh">稳定版</span><span class="en">stable</span></span>
             </div>
-            <h4 class="release-title">CobBox 新名字 + AI 创作</h4>
+            <h4 class="release-title"><span class="zh">CobBox 新名字 + AI 创作</span><span class="en">Rebranded to CobBox + AI Create</span></h4>
             <ul class="release-points">
               <li><span class="zh">项目改名为 CobBox：全新品牌、安装包与本地数据目录，工程与配置自动迁移到新命名空间</span><span class="en">Renamed to CobBox: new brand, builds and data directory; projects and settings migrated to the new namespace</span></li>
               <li><span class="zh">AI 创作：设置自己的 OpenAI 兼容接口后，用一句话生成可运行的收集 / 躲避 / 点击 / 贪吃蛇小游戏</span><span class="en">AI Create: connect your own OpenAI-compatible endpoint and generate a playable collect / avoid / clicker / snake game from one sentence</span></li>
               <li><span class="zh">没有配置接口时点击 AI 创作会提示先设置，密钥只保存在本机浏览器</span><span class="en">Without a configured endpoint, AI Create tells you to set it up first; the key stays in your browser</span></li>
               <li><span class="zh">手机 / 平板体验与角色分组（v0.16.0 内容）一并进入稳定版</span><span class="en">Mobile/tablet polish and sprite groups (from v0.16.0) land in stable too</span></li>
+              <li><span class="zh">官网改为深色单主题，原深浅切换开关移除</span><span class="en">The landing site now uses a dark-only theme; the old light/dark toggle has been removed</span></li>
             </ul>
           </li>
           <li class="release ">
@@ -445,7 +446,7 @@ npm run dev   # http://127.0.0.1:5183</code></pre>
               <span class="release-date"><time data-date="2026-11-01"></time></span>
               <span class="release-tag is-beta"><span class="zh">实验版</span><span class="en">experimental</span></span>
             </div>
-            <h4 class="release-title">手机 / 平板体验 + 角色分组</h4>
+            <h4 class="release-title"><span class="zh">手机 / 平板体验 + 角色分组</span><span class="en">Mobile/tablet polish + sprite groups</span></h4>
             <ul class="release-points">
               <li><span class="zh">顶栏精简：语言切换收进设置；舞台面板头合并为一行，新增撤销 / 重做</span><span class="en">Compact topbar (language in Settings), single-row stage header with undo / redo</span></li>
               <li><span class="zh">积木抽屉头部可直接切换角色、运行 / 停止；底部标签适配安全区</span><span class="en">Blocks drawer header switches sprites and runs/stops; bottom tabs respect safe areas</span></li>
@@ -459,7 +460,7 @@ npm run dev   # http://127.0.0.1:5183</code></pre>
               <span class="release-date"><time data-date="2026-11-01"></time></span>
               <span class="release-tag is-stable"><span class="zh">稳定版</span><span class="en">stable</span></span>
             </div>
-            <h4 class="release-title">编辑器工作流第一批</h4>
+            <h4 class="release-title"><span class="zh">编辑器工作流第一批</span><span class="en">First batch of editor workflow</span></h4>
             <ul class="release-points">
               <li><span class="zh">撤销 / 重做（Ctrl/Cmd+Z、Shift+Z、Ctrl+Y），最多 60 步</span><span class="en">Undo / redo (Ctrl/Cmd+Z, Shift+Z, Ctrl+Y), up to 60 steps</span></li>
               <li><span class="zh">复制粘贴角色（Ctrl/Cmd+C/V）、Ctrl+D 直接复制、Delete 删除</span><span class="en">Copy/paste sprites (Ctrl/Cmd+C/V), Ctrl+D duplicate, Delete to remove</span></li>
@@ -581,7 +582,7 @@ npm run dev   # http://127.0.0.1:5183</code></pre>
             <ul>
               <li><span class="zh">舞台面板新增「全屏」按钮，运行时隐藏编辑器界面专注试玩</span><span class="en">A Fullscreen button on the stage panel hides the editor for focused playtesting</span></li>
               <li><span class="zh">手机端按游戏画幅自动适配：横屏游戏竖握时尝试锁定方向，锁不住则用 CSS 旋转兜底</span><span class="en">Phones adapt to the game aspect: orientation lock when available, CSS rotation fallback otherwise</span></li>
-              <li><span class="zh">触屏按钮文案随界面语言切换（跳 / Jump）</span><span class="en">Touch button labels follow the UI language (跳 / Jump)</span></li>
+              <li><span class="zh">触屏按钮文案随界面语言切换（跳 / Jump）</span><span class="en">Touch button labels follow the UI language (Jump)</span></li>
             </ul>
           </li>
           <li class="release">
