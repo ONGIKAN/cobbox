@@ -34,7 +34,7 @@
       <a class="brand" href="./">
         <img class="brand-logo" src="./assets/logo.svg" alt="" />
         <span class="brand-name">CobBox</span>
-        <span class="brand-ver" title="当前稳定版">v0.17.2</span>
+        <span class="brand-ver" title="当前稳定版">v0.17.3</span>
       </a>
       <nav class="site-nav">
         <a href="#features"><span class="zh">功能</span><span class="en">Features</span></a>
@@ -260,8 +260,8 @@
           </article>
         </div>
         <p class="download-note download-source-note">
-          <span class="zh">v0.17.2 为源码级更新，Windows 与安卓安装包目前仍为 v0.17.0 构建，新版安装包随后补上。</span>
-          <span class="en">v0.17.2 is a source-level update; the Windows and Android builds are still the v0.17.0 artifacts for now — refreshed installers will follow.</span>
+          <span class="zh">v0.17.3 为源码级更新，Windows 与安卓安装包目前仍为 v0.17.0 构建，新版安装包随后补上。</span>
+          <span class="en">v0.17.3 is a source-level update; the Windows and Android builds are still the v0.17.0 artifacts for now — refreshed installers will follow.</span>
         </p>
         <p class="download-note">
           <span class="zh">安装包未做代码签名：Windows 首次运行可能弹出 SmartScreen 提示，点「更多信息 → 仍要运行」即可。全部版本历史见 <a href="https://github.com/ONGIKAN/cobbox/releases" target="_blank" rel="noreferrer">GitHub Releases</a>。</span>
@@ -437,17 +437,16 @@ npm run dev   # http://127.0.0.1:5183</code></pre>
         <ol class="release-list">
           <li class="release is-current">
             <div class="release-head">
-              <span class="release-ver">v0.17.2</span>
-              <span class="release-date"><time data-date="2026-12-18" data-time="13:16"></time></span>
+              <span class="release-ver">v0.17.3</span>
+              <span class="release-date"><time data-date="2026-12-18" data-time="15:21"></time></span>
               <span class="release-tag is-stable"><span class="zh">稳定版</span><span class="en">stable</span></span>
             </div>
-            <h4 class="release-title"><span class="zh">名称不再被翻译 + 导入失败说清原因</span><span class="en">Names stay verbatim + clearer import errors</span></h4>
+            <h4 class="release-title"><span class="zh">存储不再白屏 + 导入限 20MB + 导出标题安全</span><span class="en">No more storage blanking + 20MB import cap + safe export title</span></h4>
             <ul class="release-points">
-              <li><span class="zh">工程、角色、造型、按键绑定的名字一律原样显示：名字恰好等于某个界面文案键时也不会被翻译器改写，旧工程原样打开</span><span class="en">Project / sprite / asset / binding names are shown verbatim: a name that happens to match a UI key is no longer rewritten by the translator, so old projects open unchanged</span></li>
-              <li><span class="zh">内置默认按键名（左 / 右 / 跳 / 按钮）仍按界面语言显示，自定义名字不受影响</span><span class="en">Built-in default input names (left / right / jump / button) still follow the UI language; custom names are untouched</span></li>
-              <li><span class="zh">补上「按钮」这一缺失文案，触屏按钮卡片不再露出原始键名</span><span class="en">Added the missing "button" label so touch-control cards no longer show a raw key</span></li>
-              <li><span class="zh">导入工程失败时直接给出失败原因（截断到 200 字），不再只提示「文件有问题」</span><span class="en">Importing a broken project now reports the actual reason (truncated to 200 chars) instead of a generic "bad file"</span></li>
-              <li><span class="zh">桌面导出文件名兜底：裁掉尾部空格与点，避开 Windows 保留设备名（CON / NUL / COM1 等）</span><span class="en">Desktop export filename guard: trims trailing spaces/dots and avoids Windows reserved device names (CON / NUL / COM1 …)</span></li>
+              <li><span class="zh">主题、设置、AI 配置、工程库、语言的本地存储读写全部收口为安全读写：隐私模式或存储被禁用时界面不再因抛错白屏</span><span class="en">Theme / settings / AI config / project library / locale storage access now goes through safe helpers: private mode or blocked storage no longer throws and blanks the UI</span></li>
+              <li><span class="zh">导入工程加上 20MB 上限，超限直接给出失败原因，不再把超大文件整个读进内存</span><span class="en">Project import now caps at 20MB and reports the reason instead of reading a huge file into memory</span></li>
+              <li><span class="zh">同一音效重复播放时先停掉旧实例，退出运行也会先静音再释放，不再叠音</span><span class="en">Replaying the same sound stops the previous instance first, and teardown now silences before releasing</span></li>
+              <li><span class="zh">导出单文件 HTML 时工程名做 HTML 转义：名字里带 &lt;/title&gt; 或 &lt;script&gt; 也不会打断导出页面</span><span class="en">Exported single-file HTML now escapes the project name, so names containing &lt;/title&gt; or &lt;script&gt; can't break the page</span></li>
             </ul>
           </li>
           <li class="release">
