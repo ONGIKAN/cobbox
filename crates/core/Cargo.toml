@@ -1,0 +1,13 @@
+[package]
+name = "cobbox-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "CobBox2 引擎核心：工程模型、IR、场景实体与固定帧步进（引擎/渲染/物理无关）"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]

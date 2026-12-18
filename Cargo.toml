@@ -1,0 +1,21 @@
+# CobBox2 Rust 核心工作区（M1 骨架）
+# 混合双后端：同一套 core/physics/render crate 可编译为原生二进制，也可经 bindings-wasm 编为 WASM 供 Web 前端调用。
+# 版本起步 0.2.0-dev（遵循版本管控，不超前命名 v1.0）。
+[workspace]
+resolver = "2"
+members = [
+  "crates/core",
+  "crates/physics",
+  "crates/render",
+  "crates/bindings-wasm",
+]
+
+[workspace.package]
+version = "0.2.0-dev"
+edition = "2021"
+license = "Apache-2.0"
+authors = ["ONGIKAN"]
+
+[profile.release]
+opt-level = 3
+lto = "thin"

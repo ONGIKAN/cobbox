@@ -1,0 +1,12 @@
+[package]
+name = "cobbox-physics"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "CobBox2 2D 物理后端：rapier2d 封装（刚体/碰撞体/步进/接触查询）"
+
+[dependencies]
+cobbox-core = { path = "../core" }
+rapier2d = "0.36.1"
+serde = { version = "1", features = ["derive"] }

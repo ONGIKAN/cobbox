@@ -1,0 +1,11 @@
+[package]
+name = "cobbox-render"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "CobBox2 渲染抽象层：后端可换（WASM 2D canvas / wgpu / 原生）"
+
+[dependencies]
+cobbox-core = { path = "../core" }
+serde = { version = "1", features = ["derive"] }

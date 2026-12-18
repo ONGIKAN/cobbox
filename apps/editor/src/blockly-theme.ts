@@ -71,7 +71,7 @@ class SquareConstantProvider extends Blockly.blockRendering.ConstantProvider {
 }
 
 class SquareRenderer extends Blockly.thrasos.Renderer {
-  protected override makeConstants_(): Blockly.blockRendering.ConstantProvider {
+  protected makeConstants_(): Blockly.blockRendering.ConstantProvider {
     return new SquareConstantProvider();
   }
 }
