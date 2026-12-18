@@ -1,6 +1,6 @@
 [package]
 name = "cobbox"
-version = "0.17.1"
+version = "0.17.2"
 description = "CobBox — lightweight block-based 2D game maker"
 edition = "2021"
 

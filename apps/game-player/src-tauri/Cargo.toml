@@ -1,6 +1,6 @@
 [package]
 name = "cobbox-game-player"
-version = "0.17.1"
+version = "0.17.2"
 description = "CobBox standalone game player"
 edition = "2021"
 

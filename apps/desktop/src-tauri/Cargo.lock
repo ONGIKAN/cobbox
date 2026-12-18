@@ -332,7 +332,7 @@ dependencies = [
 
 [[package]]
 name = "cobbox"
-version = "0.17.1"
+version = "0.17.2"
 dependencies = [
  "serde_json",
  "tauri",

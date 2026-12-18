@@ -1,7 +1,7 @@
 {
   "name": "@cobbox/mobile",
   "private": true,
-  "version": "0.17.1",
+  "version": "0.17.2",
   "description": "CobBox Android shell (Capacitor)",
   "scripts": {
     "sync": "cap sync android",
