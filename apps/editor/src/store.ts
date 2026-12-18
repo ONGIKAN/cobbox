@@ -9,6 +9,7 @@ import {
   type StageDef,
 } from '@cobbox/project';
 import { spritePlaceholderSvg } from './sprite-assets';
+import { safeGetItem, safeSetItem } from './safe-storage';
 import { createEntry, deleteEntry, findEntry } from './library';
 
 export type ThemeMode = 'dark' | 'light';
@@ -16,7 +17,7 @@ export type ThemeMode = 'dark' | 'light';
 export const THEME_KEY = 'cobbox.theme';
 
 function initialTheme(): ThemeMode {
-  return localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark';
+  return safeGetItem(THEME_KEY) === 'light' ? 'light' : 'dark';
 }
 
 function uniqueId(prefix: string, taken: Iterable<string>): string {
@@ -389,7 +390,7 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
     set((current) => ({ project: touched({ ...current.project, input }) })),
   setRunning: (running) => set({ running }),
   setTheme: (theme) => {
-    localStorage.setItem(THEME_KEY, theme);
+    safeSetItem(THEME_KEY, theme);
     document.documentElement.dataset.theme = theme;
     set({ theme });
   },

@@ -278,6 +278,12 @@ export class PhaserAdapter implements EngineAdapter {
   playSound(soundId: string): void {
     const asset = this.project?.assets.find((a) => a.id === soundId && a.kind === 'audio');
     if (!asset?.dataUrl) return;
+    // 同一声音重复触发时先停掉旧实例，避免叠音与句柄泄漏
+    const previous = this.audio.get(soundId);
+    if (previous) {
+      previous.pause();
+      previous.currentTime = 0;
+    }
     const audio = new Audio(asset.dataUrl);
     audio.volume = Math.max(0, Math.min(1, this.volume / 100));
     this.audio.set(soundId, audio);
@@ -334,7 +340,7 @@ export class PhaserAdapter implements EngineAdapter {
     this.texts.clear();
     this.objects.clear();
     this.images.clear();
-    this.audio.clear();
+    this.stopSounds();
     this.keys.clear();
     this.mouseDown = false;
     this.mousePressed = false;

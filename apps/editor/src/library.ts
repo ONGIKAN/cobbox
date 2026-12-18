@@ -1,6 +1,7 @@
 import type { ProjectDoc } from '@cobbox/project';
 import { TEMPLATES } from './templates';
 import { parseProjectFile } from './project-file';
+import { safeSetItem } from './safe-storage';
 import {
   deleteNativeProject,
   isDesktopApp,
@@ -94,7 +95,7 @@ function migrateAutosave(): ProjectEntry | null {
 
 export function saveLibrary(library: LibraryDoc): void {
   const sorted = { ...library, projects: [...library.projects].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) };
-  localStorage.setItem(LIBRARY_KEY, JSON.stringify(sorted));
+  safeSetItem(LIBRARY_KEY, JSON.stringify(sorted));
 }
 
 export function findEntry(projectId: string): ProjectEntry | null {

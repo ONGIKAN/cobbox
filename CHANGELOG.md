@@ -2,7 +2,23 @@
 
 CobBox 按功能小版本迭代，每个版本都是一个可在线试用的状态。每个版本标记「稳定版 / 实验版」：实验版先只发布到测试版在线演示，验证后再晋升稳定版。官网按真实发布日期自动换算并只显示「今天 / 昨天 / 七天内 / 七天之前」，不暴露具体日期，站点无需每天更新。官网的「版本日志」区块与本文件保持一致（<https://ongikan.github.io/cobbox/#changelog>）。
 
-当前稳定版：**v0.17.2**
+当前稳定版：**v0.17.3**
+
+## v0.17.3（2026-12-18）· 稳定版
+
+补丁版：浏览器存储不再因异常崩溃、导入补大小上限、音频不再叠音、导出标题不再被工程名打断：
+
+- **localStorage 读写收口（C31）**：主题、设置、AI 配置、工程库、语言等所有裸 `localStorage.getItem / setItem / removeItem` 统一走 `apps/editor/src/safe-storage.ts` 的 `safeGetItem / safeSetItem / safeRemoveItem`（try/catch，读失败回 `null`、写删失败静默忽略）。隐私模式 / 存储配额满 / 被策略禁用时，界面不再因抛错白屏。存储键名与已有数据格式未改。
+- **导入补 20 MB 上限（C32）**：`readProjectFile` 在解析前先判 `file.size`，超过 `MAX_PROJECT_BYTES = 20 * 1024 * 1024` 直接返回失败原因，不再把超大文件整个读进内存；错误走既有 `toolbar.badFileDetail` 提示通道，`OpenResult` 结构未改。
+- **音频不再叠音（C33）**：同一 `soundId` 重复播放时先暂停并复位旧实例（`pause()` + `currentTime = 0`，与既有 `stopSounds()` 同口径）；`destroy()` 由裸 `audio.clear()` 改为先 `stopSounds()` 再清空，退出运行不再残留发声。
+- **导出标题转义（C34）**：单文件 HTML 导出时工程名写入 `<title>` / `<strong>` 槽位前经 `escapeHtml` 转义（`& < > " '`），工程名含 `</title>` 或 `<script>` 不会再打断导出页面结构；JSON 槽位原有 `<` → `\u003c` 转义不变。
+
+验证说明：
+
+- 本机 `npm run typecheck`、`npm run build` 均通过（退出码 0）。
+- 新增 `tools/verify-cobbox-patch.mjs`：C31 / C32 / C34 共 15 条断言全部通过（`VERIFY_EXIT=0`）；**C33 无浏览器环境，仅 typecheck + build 编译通过，未做运行时听感验证**。
+- 浏览器冒烟脚本固定 `channel: 'msedge'`，本机缺 Edge，**未跑**；替代验证为 typecheck + build。
+- 桌面安装包**未重建**，本版为源码级更新。
 
 ## v0.17.2（2026-12-18）· 稳定版
 

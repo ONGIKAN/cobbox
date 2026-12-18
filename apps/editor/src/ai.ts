@@ -8,6 +8,7 @@ import { DEFAULT_INPUT, defaultBindings, type AssetDef, type ProjectDoc, type Sp
 import { makeBlock, num, attachValue, attachStatement, chain, connectNext, randomRange } from './block-builder';
 import { LIBRARY_ASSETS } from './asset-library';
 import { TEMPLATES } from './templates';
+import { safeSetItem } from './safe-storage';
 
 export const AI_CONFIG_KEY = 'cobbox.ai';
 
@@ -39,7 +40,7 @@ export function readAiConfig(): AiConfig {
 }
 
 export function saveAiConfig(config: AiConfig): void {
-  localStorage.setItem(
+  safeSetItem(
     AI_CONFIG_KEY,
     JSON.stringify({ baseUrl: config.baseUrl.trim(), apiKey: config.apiKey.trim(), model: config.model.trim() }),
   );

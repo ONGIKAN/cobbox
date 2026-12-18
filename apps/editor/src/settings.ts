@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { safeSetItem } from './safe-storage';
 
 export const SETTINGS_KEY = 'cobbox.settings';
 
@@ -60,11 +61,11 @@ export const useSettings = create<SettingsState>()((set, get) => ({
       autosaveDelay: clampDelay(patch.autosaveDelay ?? state.autosaveDelay),
       sheetAnimation: patch.sheetAnimation ?? state.sheetAnimation,
     };
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+    safeSetItem(SETTINGS_KEY, JSON.stringify(next));
     set(next);
   },
   resetSettings: () => {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(DEFAULT_SETTINGS));
+    safeSetItem(SETTINGS_KEY, JSON.stringify(DEFAULT_SETTINGS));
     set({ ...DEFAULT_SETTINGS, update: get().update, resetSettings: get().resetSettings });
   },
 }));

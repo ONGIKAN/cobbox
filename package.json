@@ -1,6 +1,6 @@
 {
   "name": "cobbox",
-  "version": "0.17.2",
+  "version": "0.17.3",
   "private": true,
   "type": "module",
   "description": "CobBox - 轻量 2D 积木游戏创作平台",

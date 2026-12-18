@@ -1,7 +1,7 @@
 {
   "name": "@cobbox/game-player",
   "private": true,
-  "version": "0.17.2",
+  "version": "0.17.3",
   "description": "CobBox standalone game player (payload appended to exe)",
   "scripts": {
     "build": "node ../../tools/build-game-player.mjs"

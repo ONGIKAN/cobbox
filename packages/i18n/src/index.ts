@@ -10,10 +10,15 @@ export const LOCALE_STORAGE_KEY = 'cobbox.locale';
 export type TFunc = (key: string, options?: Record<string, unknown>) => string;
 
 export function detectLocale(): Locale {
-  if (typeof localStorage !== 'undefined') {
-    const stored = localStorage.getItem(LOCALE_STORAGE_KEY);
-    if (stored === 'zh-CN' || stored === 'en') return stored;
+  let stored: string | null = null;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      stored = localStorage.getItem(LOCALE_STORAGE_KEY);
+    }
+  } catch {
+    // 无痕模式 / 存储禁用时回退浏览器语言，不抛错
   }
+  if (stored === 'zh-CN' || stored === 'en') return stored;
   if (typeof navigator !== 'undefined') {
     const langs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language];
     for (const lang of langs) {

@@ -6,6 +6,7 @@ import { App } from './App';
 import { ProjectHub } from './components/ProjectHub';
 import { parseRoute, routeToProjects, type Route } from './routes';
 import { THEME_KEY } from './store';
+import { safeGetItem } from './safe-storage';
 import { syncDesktopLibrary } from './library';
 import { setupNativeShell } from './native-shell';
 import { SettingsDialog } from './components/SettingsDialog';
@@ -20,7 +21,7 @@ const locale = detectLocale();
 initI18n(locale);
 document.documentElement.lang = locale;
 
-const storedTheme = localStorage.getItem(THEME_KEY);
+const storedTheme = safeGetItem(THEME_KEY);
 document.documentElement.dataset.theme = storedTheme === 'light' ? 'light' : 'dark';
 
 function Root() {

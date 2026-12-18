@@ -6,6 +6,7 @@ import { useSettings } from '../settings';
 import { APP_CHANNEL, APP_VERSION, IS_BETA } from '../version';
 import { REPO_URL, SITE_URL } from '../links';
 import { AiSettingsPanel } from './AiDialog';
+import { safeRemoveItem, safeSetItem } from '../safe-storage';
 import type { SettingsTab } from '../settings-dialog';
 
 interface Props {
@@ -37,7 +38,7 @@ function SettingsBody({ onClose, initialTab }: { onClose: () => void; initialTab
   const theme = (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark') as 'light' | 'dark';
 
   const switchTheme = (next: 'light' | 'dark'): void => {
-    localStorage.setItem(THEME_KEY, next);
+    safeSetItem(THEME_KEY, next);
     document.documentElement.dataset.theme = next;
     location.reload();
   };
@@ -61,8 +62,8 @@ function SettingsBody({ onClose, initialTab }: { onClose: () => void; initialTab
 
   const clearAll = (): void => {
     if (!window.confirm(t('settings.clearConfirm'))) return;
-    localStorage.removeItem('cobbox.library');
-    localStorage.removeItem('cobbox.autosave');
+    safeRemoveItem('cobbox.library');
+    safeRemoveItem('cobbox.autosave');
     location.hash = '#/projects';
     location.reload();
   };

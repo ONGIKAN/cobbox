@@ -15,6 +15,9 @@ export interface OpenedProject {
 
 export type OpenResult = { ok: true; value: OpenedProject } | { ok: false; error: string };
 
+/** 导入工程文件大小上限（20MB），与素材内联口径相容；超限不再读入内存 */
+export const MAX_PROJECT_BYTES = 20 * 1024 * 1024;
+
 /** 由工程名生成文件名：保留字母数字（含中文），其余折叠成连字符 */
 export function projectFileName(project: ProjectDoc): string {
   const base =
@@ -69,5 +72,8 @@ export function parseProjectFile(text: string): OpenResult {
 }
 
 export async function readProjectFile(file: File): Promise<OpenResult> {
+  if (file.size > MAX_PROJECT_BYTES) {
+    return { ok: false, error: 'project file too large' };
+  }
   return parseProjectFile(await file.text());
 }
