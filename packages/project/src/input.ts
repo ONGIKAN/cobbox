@@ -30,9 +30,22 @@ export function touchMode(project: ProjectDoc): 'pad' | 'direct' {
   return inputConfig(project).touchMode ?? 'pad';
 }
 
-/** 默认名称存的是 i18n key（inputs.*），展示时翻译；用户改过的名字原样显示 */
+/** 内置默认名对应的 i18n key 白名单：只有命中该集合的名字才允许进 i18n 查表，
+ * 其余存进工程的名字（包括恰好以 inputs. 开头、或恰好等于某个内置 key 的用户改名）一律视为用户数据，原样显示 */
+const BUILTIN_INPUT_KEYS: ReadonlySet<string> = new Set([
+  ...DEFAULT_INPUT.bindings.map((binding) => binding.name),
+  ...DEFAULT_INPUT.buttons.map((button) => button.label),
+]);
+
+/** 名称是否为内置默认名（白名单精确匹配） */
+export function isBuiltinInputKey(name: string): boolean {
+  return BUILTIN_INPUT_KEYS.has(name);
+}
+
+/** 默认名称存的是 i18n key（inputs.*），展示时翻译；用户改过的名字原样显示。
+ * 注意：用户数据（工程名 / 角色名 / 造型名 / 绑定名 / 按钮 label）禁止作为 i18n key 传入。 */
 export function displayName(name: string, translate: (key: string) => string): string {
-  return name.startsWith('inputs.') ? translate(name) : name;
+  return isBuiltinInputKey(name) ? translate(name) : name;
 }
 
 /** 读取工程的输入配置，缺失/为空时回退默认值 */

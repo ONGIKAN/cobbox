@@ -6,7 +6,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { inputConfig, type TouchButtonDef } from '@cobbox/project';
+import { inputConfig, isBuiltinInputKey, type TouchButtonDef } from '@cobbox/project';
 import { sendTouch, setPlayerFrame } from '../bridge';
 import { ProjectFileButtons } from './ProjectFileButtons';
 import { openInputSettings } from '../input-settings';
@@ -177,7 +177,7 @@ export function StageView({ compact = false }: Props) {
   };
 
   const buttonLabel = (button: TouchButtonDef): string =>
-    button.label.startsWith('inputs.') ? t(button.label) : button.label;
+    isBuiltinInputKey(button.label) ? t(button.label) : button.label;
 
   const toggleFullscreen = useCallback(async () => {
     // 不要对 stage-body 本身进全屏：浏览器 UA 的 :fullscreen 规则会强制

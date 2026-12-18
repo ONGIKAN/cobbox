@@ -41,6 +41,7 @@ export function initI18n(locale: Locale = detectLocale()): typeof i18next {
     },
     interpolation: { escapeValue: false },
     returnNull: false,
+    returnEmptyString: false,
     initAsync: false,
     react: { useSuspense: false },
   });
@@ -61,6 +62,13 @@ export function switchLocale(locale: Locale): void {
   location.reload();
 }
 
+/**
+ * i18n 查表包装层。
+ * 约束：只允许把界面文案的 i18n key 传入；用户数据（工程名 / 角色名 / 造型名 / 绑定名 / 按钮 label）
+ * 禁止作为 key 传入。缺键或解析结果为空串时回退原字符串，避免界面直接露出原始 key。
+ */
 export function t(key: string, options?: Record<string, unknown>): string {
-  return i18next.t(key, options) as string;
+  const resolved = i18next.t(key, options);
+  const text = typeof resolved === 'string' ? resolved : String(resolved ?? '');
+  return text || key;
 }

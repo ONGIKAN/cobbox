@@ -51,7 +51,8 @@ export function ProjectFileButtons({ variant = 'bar' }: Props) {
   const open = async (file: File): Promise<void> => {
     const result = await readProjectFile(file);
     if (!result.ok) {
-      window.alert(t('toolbar.badFile'));
+      const detail = result.error.trim().slice(0, 200);
+      window.alert(detail ? t('toolbar.badFileDetail', { detail }) : t('toolbar.badFile'));
       return;
     }
     useEditorStore.getState().replaceProject(result.value.project, result.value.workspaces);

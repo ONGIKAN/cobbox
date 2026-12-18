@@ -67,8 +67,16 @@ fn safe_file_name(title: &str) -> String {
         .chars()
         .map(|ch| if ch.is_alphanumeric() || ch == ' ' || ch == '-' || ch == '_' { ch } else { '_' })
         .collect();
-    let trimmed = cleaned.trim();
-    if trimmed.is_empty() { "CobBox".to_string() } else { trimmed.to_string() }
+    // Windows 会忽略文件名尾部的空格与点，裁掉尾字符避免非法路径
+    let trimmed = cleaned.trim_matches(|c: char| c == ' ' || c == '.').trim();
+    let name = if trimmed.is_empty() { "CobBox" } else { trimmed };
+    // 规避 Windows 保留设备名（CON/PRN/AUX/NUL/COM1-9/LPT1-9），命中时加前缀
+    let reserved = matches!(
+        name.to_uppercase().as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "COM1" | "COM2" | "COM3" | "COM4" | "COM5" | "COM6" | "COM7"
+            | "COM8" | "COM9" | "LPT1" | "LPT2" | "LPT3" | "LPT4" | "LPT5" | "LPT6" | "LPT7" | "LPT8" | "LPT9"
+    );
+    if reserved { format!("cobbox-{name}") } else { name.to_string() }
 }
 
 /// 独立游戏播放器模板：构建时直接嵌入主程序，便携版也能导出 EXE
