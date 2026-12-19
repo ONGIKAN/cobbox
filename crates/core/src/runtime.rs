@@ -1,13 +1,15 @@
-//! 调度器骨架：固定 60Hz 逻辑帧步进，与显示器刷新率无关。
+//! 调度器 + IR 解释器：固定 60Hz 逻辑帧步进，hat 线程协作式执行积木语义。
 //!
-//! M1 阶段打通「工程加载 → 场景实体 → 固定帧步进 → 角色快照 → 后端 hook」链路；
-//! 完整 IR 解释器（hat 线程调度、广播、等待直到、积木语义）在后续迭代自旧版 TS 运行时迁移。
+//! 语义对齐旧版 `packages/runtime/src/runtime.ts`：flag / key / input / click / drag / message
+//! hat 触发，顺序 / 条件 / 重复 / 永久 / 等待 / 等待直到 / 广播；变量读写与角色场景状态变更。
+//! 物理与渲染仍经 [`BackendHook`] 注入，core 不直接依赖具体后端。
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-use crate::ir::CompiledProject;
-use crate::model::{RotationStyle, VariableValue};
+use crate::ir::{CompiledProject, Hat, IRExpr, IRNode};
+use crate::model::{BodyType, RotationStyle, VariableValue};
 pub use crate::scene::{SpriteState, SpriteVisual};
+use crate::script::{normalize_direction, EvalValue, Frame, InputState, Thread};
 
 /// 固定逻辑帧步长（毫秒）：1000 / 60
 pub const FIXED_DT_MS: f32 = 1000.0 / 60.0;
@@ -16,8 +18,10 @@ pub const FIXED_DT_MS: f32 = 1000.0 / 60.0;
 const MAX_ACCUMULATOR_MS: f32 = 250.0;
 /// 每帧最多补跑的逻辑步数
 const MAX_STEPS: u32 = 5;
+/// 单线程每帧最多执行的 IR 指令数，防止死循环卡死渲染帧
+const INSTRUCTION_BUDGET: u32 = 2000;
 
-/// 后端注入点：物理步进与渲染同步由具体后端（原生 / WASM）实现，core 不直接依赖。
+/// 后端注入点：物理步进、结果回写与物理属性变更由具体后端（原生 / WASM）实现。
 pub trait BackendHook {
   /// 推进物理世界一个固定步长（dt_ms 为毫秒）
   fn step_physics(&mut self, _dt_ms: f32) {}
@@ -30,15 +34,473 @@ pub trait BackendHook {
   fn apply_impulse(&mut self, _id: &str, _ix: f32, _iy: f32) {}
   /// 设置线速度（默认空实现）
   fn set_velocity(&mut self, _id: &str, _vx: f32, _vy: f32) {}
+  /// 切换刚体类型（默认空实现）
+  fn set_body_type(&mut self, _id: &str, _body_type: BodyType) {}
+  /// 设置摩擦系数（默认空实现）
+  fn set_friction(&mut self, _id: &str, _value: f32) {}
+  /// 设置弹性系数（默认空实现）
+  fn set_restitution(&mut self, _id: &str, _value: f32) {}
+  /// 设置重力缩放（默认空实现）
+  fn set_gravity_scale(&mut self, _id: &str, _scale: f32) {}
   /// 两角色是否接触（默认 false）
   fn touching(&self, _a: &str, _b: &str) -> bool {
     false
   }
 }
 
-/// 空后端（M1 默认；不做物理与渲染）
+/// 空后端（默认；不做物理与渲染）
 pub struct NullHook;
 impl BackendHook for NullHook {}
+
+/// 单节点执行后向线程调度器回报的信号。
+enum NodeSignal {
+  /// 继续执行下一节点
+  Continue,
+  /// 让出一帧，下帧再续
+  FrameYield,
+  /// 暂停指定毫秒后续
+  Sleep(f32),
+  /// 结束当前线程
+  StopThis,
+  /// 结束所有线程
+  StopAll,
+  /// 压入一段子帧（条件 / 重复分支）
+  PushFrame { body: Vec<IRNode>, repeat_left: u32 },
+  /// 进入永久循环，压入给定 body 帧
+  EnterForever(Vec<IRNode>),
+}
+
+/// 执行上下文：借用运行时的工程、角色、变量、输入与后端 Hook。
+struct Ctx<'a> {
+  project: &'a CompiledProject,
+  sprites: &'a mut HashMap<String, SpriteState>,
+  variables: &'a mut HashMap<String, VariableValue>,
+  input: &'a InputState,
+  hook: &'a mut dyn BackendHook,
+  pending_broadcasts: &'a mut Vec<String>,
+  elapsed_ms: f32,
+}
+
+impl<'a> Ctx<'a> {
+  fn eval(&self, sprite_id: &str, expr: &IRExpr) -> EvalValue {
+    match expr {
+      IRExpr::Const { value } => match value {
+        crate::ir::ConstValue::Number(n) => EvalValue::Number(*n),
+        crate::ir::ConstValue::Text(s) => EvalValue::Text(s.clone()),
+      },
+      IRExpr::Var { var_id } => match self.variables.get(var_id) {
+        Some(v) => v.clone().into(),
+        None => EvalValue::Number(0.0),
+      },
+      IRExpr::Arith { op, left, right } => {
+        let a = self.eval(sprite_id, left).as_number();
+        let b = self.eval(sprite_id, right).as_number();
+        let r = match op {
+          crate::ir::ArithOp::Add => a + b,
+          crate::ir::ArithOp::Sub => a - b,
+          crate::ir::ArithOp::Mul => a * b,
+          crate::ir::ArithOp::Div => {
+            if b == 0.0 {
+              0.0
+            } else {
+              a / b
+            }
+          }
+        };
+        EvalValue::Number(r)
+      }
+      IRExpr::Compare { op, left, right } => {
+        let a = self.eval(sprite_id, left).as_number();
+        let b = self.eval(sprite_id, right).as_number();
+        let r = match op {
+          crate::ir::CompareOp::Gt => a > b,
+          crate::ir::CompareOp::Lt => a < b,
+          crate::ir::CompareOp::Eq => a == b,
+          crate::ir::CompareOp::Le => a <= b,
+          crate::ir::CompareOp::Ge => a >= b,
+          crate::ir::CompareOp::Ne => a != b,
+        };
+        EvalValue::Number(if r { 1.0 } else { 0.0 })
+      }
+      IRExpr::Logic { op, left, right } => {
+        let a = self.eval(sprite_id, left).truthy();
+        let b = self.eval(sprite_id, right).truthy();
+        let r = match op {
+          crate::ir::LogicOp::And => a && b,
+          crate::ir::LogicOp::Or => a || b,
+        };
+        EvalValue::Number(if r { 1.0 } else { 0.0 })
+      }
+      IRExpr::Not { value } => {
+        let r = !self.eval(sprite_id, value).truthy();
+        EvalValue::Number(if r { 1.0 } else { 0.0 })
+      }
+      IRExpr::Random { min, max } => {
+        let lo = self.eval(sprite_id, min).as_number().round();
+        let hi = self.eval(sprite_id, max).as_number().round();
+        let (a, _) = if lo <= hi { (lo, hi) } else { (hi, lo) };
+        // TODO(M2): 接入确定性 PRNG；当前按区间下限返回，避免引入重型依赖。
+        EvalValue::Number(a)
+      }
+      IRExpr::Round { value } => EvalValue::Number(self.eval(sprite_id, value).as_number().round()),
+      IRExpr::Touching { target } => {
+        EvalValue::Number(if self.touching(sprite_id, target) { 1.0 } else { 0.0 })
+      }
+      IRExpr::Keydown { key } => {
+        EvalValue::Number(if self.input.keys_down.contains(key) { 1.0 } else { 0.0 })
+      }
+      IRExpr::Input { binding_id } => {
+        EvalValue::Number(if self.binding_active(binding_id) { 1.0 } else { 0.0 })
+      }
+      IRExpr::Mousedown => EvalValue::Number(if self.input.mouse_down { 1.0 } else { 0.0 }),
+      IRExpr::Timer => EvalValue::Number(self.elapsed_ms as f64 / 1000.0),
+      IRExpr::Xpos => self
+        .sprites
+        .get(sprite_id)
+        .map(|s| EvalValue::Number(s.x as f64))
+        .unwrap_or(EvalValue::Number(0.0)),
+      IRExpr::Ypos => self
+        .sprites
+        .get(sprite_id)
+        .map(|s| EvalValue::Number(s.y as f64))
+        .unwrap_or(EvalValue::Number(0.0)),
+      IRExpr::Direction => self
+        .sprites
+        .get(sprite_id)
+        .map(|s| EvalValue::Number(s.direction as f64))
+        .unwrap_or(EvalValue::Number(90.0)),
+      IRExpr::PointerX => EvalValue::Number(self.input.mouse_x as f64),
+      IRExpr::PointerY => EvalValue::Number(self.input.mouse_y as f64),
+      IRExpr::Dragging => EvalValue::Number(
+        if self.input.dragging_id.as_deref() == Some(sprite_id) {
+          1.0
+        } else {
+          0.0
+        },
+      ),
+    }
+  }
+
+  fn num(&self, sprite_id: &str, expr: &IRExpr) -> f32 {
+    self.eval(sprite_id, expr).as_number() as f32
+  }
+
+  fn binding_active(&self, id: &str) -> bool {
+    self.input.touch_bindings.contains(id) || self.input.keys_down.contains(id)
+  }
+
+  fn touching(&self, sprite_id: &str, target: &crate::ir::TouchingTarget) -> bool {
+    let Some(a) = self.sprites.get(sprite_id) else {
+      return false;
+    };
+    match target {
+      crate::ir::TouchingTarget::Edge => {
+        let half_w = self.project.stage.width / 2.0;
+        let half_h = self.project.stage.height / 2.0;
+        a.x <= -half_w || a.x >= half_w || a.y <= -half_h || a.y >= half_h
+      }
+      crate::ir::TouchingTarget::Mouse => {
+        // 近似包围盒：以精灵 size 百分比折算半尺寸。
+        let hw = a.size / 2.0;
+        let hh = a.size / 2.0;
+        self.input.mouse_x >= a.x - hw
+          && self.input.mouse_x <= a.x + hw
+          && self.input.mouse_y >= a.y - hh
+          && self.input.mouse_y <= a.y + hh
+      }
+      crate::ir::TouchingTarget::Sprite { sprite_id: other } => self.hook.touching(sprite_id, other),
+    }
+  }
+
+  fn exec_node(&mut self, sprite_id: &str, node: &IRNode) -> NodeSignal {
+    match node {
+      IRNode::Move { steps } => {
+        let steps = self.num(sprite_id, steps);
+        if let Some(sprite) = self.sprites.get_mut(sprite_id) {
+          let rad = normalize_direction(sprite.direction).to_radians();
+          sprite.x += rad.sin() * steps;
+          sprite.y += rad.cos() * steps;
+        }
+        NodeSignal::Continue
+      }
+      IRNode::Turn { degrees } => {
+        let degrees = self.num(sprite_id, degrees);
+        if let Some(sprite) = self.sprites.get_mut(sprite_id) {
+          sprite.direction = normalize_direction(sprite.direction + degrees);
+        }
+        NodeSignal::Continue
+      }
+      IRNode::Point { direction } => {
+        let direction = self.num(sprite_id, direction);
+        if let Some(sprite) = self.sprites.get_mut(sprite_id) {
+          sprite.direction = normalize_direction(direction);
+        }
+        NodeSignal::Continue
+      }
+      IRNode::Goto { x, y } => {
+        let x = self.num(sprite_id, x);
+        let y = self.num(sprite_id, y);
+        if let Some(sprite) = self.sprites.get_mut(sprite_id) {
+          sprite.x = x;
+          sprite.y = y;
+        }
+        NodeSignal::Continue
+      }
+      IRNode::GotoSprite { sprite_id: target } => {
+        let target = self.sprites.get(target).map(|t| (t.x, t.y));
+        if let (Some((tx, ty)), Some(sprite)) = (target, self.sprites.get_mut(sprite_id)) {
+          sprite.x = tx;
+          sprite.y = ty;
+        }
+        NodeSignal::Continue
+      }
+      IRNode::ChangeX { value } => {
+        let value = self.num(sprite_id, value);
+        if let Some(sprite) = self.sprites.get_mut(sprite_id) {
+          sprite.x += value;
+        }
+        NodeSignal::Continue
+      }
+      IRNode::ChangeY { value } => {
+        let value = self.num(sprite_id, value);
+        if let Some(sprite) = self.sprites.get_mut(sprite_id) {
+          sprite.y += value;
+        }
+        NodeSignal::Continue
+      }
+      IRNode::Bounce => {
+        // 近似反弹：按舞台边界夹取并翻转方向（精灵半尺寸以 size% 折算，未接 adapter 精确尺寸）。
+        let half_w = self.project.stage.width / 2.0;
+        let half_h = self.project.stage.height / 2.0;
+        let Some(sprite) = self.sprites.get_mut(sprite_id) else {
+          return NodeSignal::Continue;
+        };
+        let hw = sprite.size / 2.0;
+        let hh = sprite.size / 2.0;
+        let mut hit_x = false;
+        let mut hit_y = false;
+        if sprite.x - hw < -half_w || sprite.x + hw > half_w {
+          sprite.direction = normalize_direction(180.0 - sprite.direction);
+          hit_x = true;
+        }
+        if sprite.y - hh < -half_h || sprite.y + hh > half_h {
+          sprite.direction = normalize_direction(-sprite.direction);
+          hit_y = true;
+        }
+        if hit_x {
+          sprite.x = (-half_w + hw).max((half_w - hw).min(sprite.x));
+        }
+        if hit_y {
+          sprite.y = (-half_h + hh).max((half_h - hh).min(sprite.y));
+        }
+        NodeSignal::Continue
+      }
+      IRNode::SetRotationStyle { style } => {
+        if let Some(sprite) = self.sprites.get_mut(sprite_id) {
+          sprite.rotation_style = *style;
+        }
+        NodeSignal::Continue
+      }
+      IRNode::Show => {
+        if let Some(sprite) = self.sprites.get_mut(sprite_id) {
+          sprite.visible = true;
+        }
+        NodeSignal::Continue
+      }
+      IRNode::Hide => {
+        if let Some(sprite) = self.sprites.get_mut(sprite_id) {
+          sprite.visible = false;
+        }
+        NodeSignal::Continue
+      }
+      IRNode::NextCostume => {
+        let count = self
+          .project
+          .sprites
+          .iter()
+          .find(|s| s.id == sprite_id)
+          .map(|s| s.costumes.len())
+          .unwrap_or(0);
+        if count > 0 {
+          if let Some(sprite) = self.sprites.get_mut(sprite_id) {
+            sprite.costume_index = (sprite.costume_index + 1) % count;
+          }
+        }
+        NodeSignal::Continue
+      }
+      IRNode::SwitchCostume { costume } => {
+        let index = self
+          .project
+          .sprites
+          .iter()
+          .find(|s| s.id == sprite_id)
+          .and_then(|s| s.costumes.iter().position(|c| &c.name == costume))
+          .unwrap_or(usize::MAX);
+        if index != usize::MAX {
+          if let Some(sprite) = self.sprites.get_mut(sprite_id) {
+            sprite.costume_index = index;
+          }
+        }
+        NodeSignal::Continue
+      }
+      IRNode::SetSize { percent } => {
+        let percent = self.num(sprite_id, percent);
+        if let Some(sprite) = self.sprites.get_mut(sprite_id) {
+          sprite.size = percent;
+        }
+        NodeSignal::Continue
+      }
+      IRNode::SetLayer { front } => {
+        let z: Vec<i32> = self.sprites.values().map(|s| s.z_index).collect();
+        let max = z.iter().copied().max().unwrap_or(0);
+        let min = z.iter().copied().min().unwrap_or(0);
+        if let Some(sprite) = self.sprites.get_mut(sprite_id) {
+          sprite.z_index = if *front { max + 1 } else { min - 1 };
+        }
+        NodeSignal::Continue
+      }
+      IRNode::SetVar { var_id, value } => {
+        let v = self.eval(sprite_id, value).into_variable();
+        self.variables.insert(var_id.clone(), v);
+        NodeSignal::Continue
+      }
+      IRNode::ChangeVar { var_id, value } => {
+        let current = match self.variables.get(var_id) {
+          Some(VariableValue::Number(n)) => *n,
+          Some(VariableValue::Text(s)) => s.trim().parse::<f64>().unwrap_or(0.0),
+          None => 0.0,
+        };
+        let next = current + self.eval(sprite_id, value).as_number();
+        self.variables
+          .insert(var_id.clone(), VariableValue::Number(next));
+        NodeSignal::Continue
+      }
+      IRNode::If { cond, then } => {
+        if self.eval(sprite_id, cond).truthy() {
+          NodeSignal::PushFrame { body: then.clone(), repeat_left: 0 }
+        } else {
+          NodeSignal::Continue
+        }
+      }
+      IRNode::IfElse { cond, then, r#else } => {
+        let body = if self.eval(sprite_id, cond).truthy() {
+          then.clone()
+        } else {
+          r#else.clone()
+        };
+        NodeSignal::PushFrame { body, repeat_left: 0 }
+      }
+      IRNode::Repeat { times, body } => {
+        let n = (self.num(sprite_id, times).round() as i64).max(0) as u32;
+        if n > 0 {
+          NodeSignal::PushFrame { body: body.clone(), repeat_left: n }
+        } else {
+          NodeSignal::Continue
+        }
+      }
+      IRNode::Forever { body } => NodeSignal::EnterForever(body.clone()),
+      IRNode::Wait { seconds } => {
+        let ms = (self.num(sprite_id, seconds) * 1000.0).max(0.0);
+        if ms > 0.0 {
+          NodeSignal::Sleep(ms)
+        } else {
+          NodeSignal::Continue
+        }
+      }
+      IRNode::WaitUntil { cond } => {
+        if self.eval(sprite_id, cond).truthy() {
+          NodeSignal::Continue
+        } else {
+          NodeSignal::FrameYield
+        }
+      }
+      IRNode::Stop { mode } => match mode {
+        crate::ir::StopMode::All => NodeSignal::StopAll,
+        crate::ir::StopMode::This => NodeSignal::StopThis,
+      },
+      IRNode::Broadcast { message } => {
+        self.pending_broadcasts.push(message.clone());
+        NodeSignal::Continue
+      }
+      IRNode::PlayerMove { speed } => {
+        let speed = self.num(sprite_id, speed);
+        let left = self.binding_active("left");
+        let right = self.binding_active("right");
+        let up = self.binding_active("up");
+        let down = self.binding_active("down");
+        let mut dx = 0.0;
+        let mut dy = 0.0;
+        if left {
+          dx -= speed;
+        }
+        if right {
+          dx += speed;
+        }
+        if up {
+          dy += speed;
+        }
+        if down {
+          dy -= speed;
+        }
+        if dx != 0.0 || dy != 0.0 {
+          if let Some(sprite) = self.sprites.get_mut(sprite_id) {
+            sprite.x += dx;
+            sprite.y += dy;
+            if dx != 0.0 && sprite.rotation_style == RotationStyle::LeftRight {
+              sprite.direction = if dx > 0.0 { 90.0 } else { 270.0 };
+            }
+          }
+        }
+        NodeSignal::Continue
+      }
+      // ── 物理积木：经后端 Hook 转发 ──
+      IRNode::SetBodyType { body_type } => {
+        self.hook.set_body_type(sprite_id, *body_type);
+        NodeSignal::Continue
+      }
+      IRNode::ApplyForce { x, y } => {
+        let x = self.num(sprite_id, x);
+        let y = self.num(sprite_id, y);
+        self.hook.apply_force(sprite_id, x, y);
+        NodeSignal::Continue
+      }
+      IRNode::ApplyImpulse { x, y } => {
+        let x = self.num(sprite_id, x);
+        let y = self.num(sprite_id, y);
+        self.hook.apply_impulse(sprite_id, x, y);
+        NodeSignal::Continue
+      }
+      IRNode::SetVelocity { vx, vy } => {
+        let vx = self.num(sprite_id, vx);
+        let vy = self.num(sprite_id, vy);
+        self.hook.set_velocity(sprite_id, vx, vy);
+        NodeSignal::Continue
+      }
+      IRNode::SetFriction { value } => {
+        let value = self.num(sprite_id, value);
+        self.hook.set_friction(sprite_id, value);
+        NodeSignal::Continue
+      }
+      IRNode::SetRestitution { value } => {
+        let value = self.num(sprite_id, value);
+        self.hook.set_restitution(sprite_id, value);
+        NodeSignal::Continue
+      }
+      IRNode::SetGravityScale { scale } => {
+        let scale = self.num(sprite_id, scale);
+        self.hook.set_gravity_scale(sprite_id, scale);
+        NodeSignal::Continue
+      }
+      // ── 适配器 / 音频 / 气泡类：core 无对应后端，本轮占位（M3 接入） ──
+      IRNode::Say { .. }
+      | IRNode::PlaySound { .. }
+      | IRNode::StopSounds
+      | IRNode::SetVolume { .. }
+      | IRNode::SetDraggable { .. }
+      | IRNode::Glide { .. } => NodeSignal::Continue,
+    }
+  }
+}
 
 pub struct Runtime {
   project: CompiledProject,
@@ -49,6 +511,12 @@ pub struct Runtime {
   started: bool,
   running: bool,
   elapsed_ms: f32,
+  input: InputState,
+  threads: Vec<Thread>,
+  pending_broadcasts: Vec<String>,
+  prev_keys: HashSet<String>,
+  prev_bindings: HashSet<String>,
+  prev_dragging_id: Option<String>,
 }
 
 impl Runtime {
@@ -88,6 +556,12 @@ impl Runtime {
       started: false,
       running: false,
       elapsed_ms: 0.0,
+      input: InputState::default(),
+      threads: Vec::new(),
+      pending_broadcasts: Vec::new(),
+      prev_keys: HashSet::new(),
+      prev_bindings: HashSet::new(),
+      prev_dragging_id: None,
     }
   }
 
@@ -97,11 +571,21 @@ impl Runtime {
     }
     self.started = true;
     self.running = true;
-    // TODO(M2): 启动 flag hat 对应的脚本线程（迁移自 TS runtime.start）
+    let to_start: Vec<_> = self
+      .project
+      .scripts
+      .iter()
+      .filter(|s| matches!(s.hat, Hat::Flag))
+      .cloned()
+      .collect();
+    for script in to_start {
+      self.start_thread(script.sprite_id, script.body);
+    }
   }
 
   pub fn stop(&mut self) {
     self.running = false;
+    self.threads.clear();
   }
 
   pub fn is_running(&self) -> bool {
@@ -127,20 +611,220 @@ impl Runtime {
 
   fn step(&mut self, dt_ms: f32) {
     self.elapsed_ms += dt_ms;
-    // 1) 物理步进
-    self.hook.step_physics(dt_ms);
-    // 2) 脚本解释（M2 迁移；M1 预留）
-    self.exec_pending_scripts();
-    // 3) 物理结果回写场景
+    self.handle_hats();
+    self.run_threads();
+    // 物理结果回写场景
     let mut states: Vec<SpriteState> = self.sprites.values().cloned().collect();
     self.hook.sync_sprites(&mut states);
     for state in states {
       self.sprites.insert(state.id.clone(), state);
     }
+    // 记录上一帧输入用于边沿触发
+    self.prev_keys = self.input.keys_down.clone();
+    self.prev_bindings = self.binding_ids_down();
+    self.prev_dragging_id = self.input.dragging_id.clone();
   }
 
-  fn exec_pending_scripts(&mut self) {
-    // TODO(M2): 迁移旧版 hat 线程调度：key/input/click/drag/message 边沿触发、waitUntil、广播。
+  fn binding_ids_down(&self) -> HashSet<String> {
+    self
+      .input
+      .touch_bindings
+      .iter()
+      .chain(self.input.keys_down.iter())
+      .cloned()
+      .collect()
+  }
+
+  fn handle_hats(&mut self) {
+    let scripts: Vec<_> = self.project.scripts.clone();
+    for script in scripts {
+      match &script.hat {
+        Hat::Key { key } => {
+          if self.input.keys_down.contains(key) && !self.prev_keys.contains(key) {
+            self.start_thread(script.sprite_id, script.body);
+          }
+        }
+        Hat::Input { binding_id } => {
+          let active = self.binding_active(binding_id);
+          if active && !self.prev_bindings.contains(binding_id) {
+            self.start_thread(script.sprite_id, script.body);
+          }
+        }
+        Hat::Click => {
+          if self.input.mouse_pressed
+            && self.contains_point(&script.sprite_id, self.input.mouse_x, self.input.mouse_y)
+          {
+            self.start_thread(script.sprite_id, script.body);
+          }
+        }
+        Hat::Drag => {
+          if let Some(dragging) = &self.input.dragging_id {
+            if dragging != &self.prev_dragging_id.clone().unwrap_or_default()
+              && dragging == &script.sprite_id
+            {
+              self.start_thread(script.sprite_id, script.body);
+            }
+          }
+        }
+        Hat::Message { .. } | Hat::Flag => {}
+      }
+    }
+  }
+
+  fn binding_active(&self, id: &str) -> bool {
+    self.input.touch_bindings.contains(id) || self.input.keys_down.contains(id)
+  }
+
+  fn contains_point(&self, sprite_id: &str, x: f32, y: f32) -> bool {
+    let Some(sprite) = self.sprites.get(sprite_id) else {
+      return false;
+    };
+    if !sprite.visible {
+      return false;
+    }
+    let hw = sprite.size / 2.0;
+    let hh = sprite.size / 2.0;
+    x >= sprite.x - hw && x <= sprite.x + hw && y >= sprite.y - hh && y <= sprite.y + hh
+  }
+
+  fn start_thread(&mut self, sprite_id: String, body: Vec<IRNode>) {
+    self.threads.retain(|t| !t.done);
+    self.threads.push(Thread::new(sprite_id, body, false));
+  }
+
+  fn broadcast(&mut self, message: &str) {
+    let scripts: Vec<_> = self
+      .project
+      .scripts
+      .clone()
+      .into_iter()
+      .filter(|s| matches!(&s.hat, Hat::Message { message: m } if m == message))
+      .collect();
+    for script in scripts {
+      self.start_thread(script.sprite_id, script.body);
+    }
+  }
+
+  fn run_threads(&mut self) {
+    let elapsed = self.elapsed_ms;
+    let mut stop_all = false;
+    let n = self.threads.len();
+    for i in 0..n {
+      if stop_all {
+        break;
+      }
+      if self.threads[i].done {
+        continue;
+      }
+      if elapsed < self.threads[i].wait_until_ms {
+        continue;
+      }
+      for _ in 0..INSTRUCTION_BUDGET {
+        if self.threads[i].done || stop_all {
+          break;
+        }
+        let signal = {
+          let mut ctx = Ctx {
+            project: &self.project,
+            sprites: &mut self.sprites,
+            variables: &mut self.variables,
+            input: &self.input,
+            hook: &mut *self.hook,
+            pending_broadcasts: &mut self.pending_broadcasts,
+            elapsed_ms: elapsed,
+          };
+          Self::step_thread(&mut self.threads[i], &mut ctx)
+        };
+        match signal {
+          Yield::Frame => break,
+          Yield::Sleep(ms) => {
+            self.threads[i].wait_until_ms = elapsed + ms;
+            break;
+          }
+          Yield::Done => {
+            self.threads[i].done = true;
+            break;
+          }
+          Yield::StopAll => {
+            stop_all = true;
+            break;
+          }
+        }
+      }
+    }
+    if stop_all {
+      for t in self.threads.iter_mut() {
+        t.done = true;
+      }
+    }
+    self.threads.retain(|t| !t.done);
+
+    // 处理本轮广播，触发对应 message hat 线程
+    let messages: Vec<String> = self.pending_broadcasts.drain(..).collect();
+    for m in messages {
+      self.broadcast(&m);
+    }
+  }
+
+  /// 推进单个线程；返回调度信号。
+  fn step_thread(thread: &mut Thread, ctx: &mut Ctx<'_>) -> Yield {
+    let sprite_id = thread.sprite_id.clone();
+
+    loop {
+      let Some(frame) = thread.frames.last_mut() else {
+        return Yield::Done;
+      };
+
+      if frame.index >= frame.nodes.len() {
+        // 帧结束：重复展开或弹帧
+        if frame.repeat_left > 1 {
+          frame.repeat_left -= 1;
+          frame.index = 0;
+        } else {
+          thread.frames.pop();
+        }
+        if thread.frames.is_empty() {
+          if thread.forever {
+            thread.frames.push(Frame {
+              nodes: thread.body.clone(),
+              index: 0,
+              repeat_left: 0,
+            });
+            return Yield::Frame;
+          }
+          return Yield::Done;
+        }
+        continue;
+      }
+
+      let node = frame.nodes[frame.index].clone();
+      frame.index += 1;
+
+      let signal = ctx.exec_node(&sprite_id, &node);
+
+      match signal {
+        NodeSignal::Continue => {}
+        NodeSignal::FrameYield => return Yield::Frame,
+        NodeSignal::Sleep(ms) => return Yield::Sleep(ms),
+        NodeSignal::StopThis => return Yield::Done,
+        NodeSignal::StopAll => return Yield::StopAll,
+        NodeSignal::PushFrame { body, repeat_left } => {
+          thread.frames.push(Frame {
+            nodes: body,
+            index: 0,
+            repeat_left,
+          });
+        }
+        NodeSignal::EnterForever(body) => {
+          thread.forever = true;
+          thread.frames.push(Frame {
+            nodes: body,
+            index: 0,
+            repeat_left: 0,
+          });
+        }
+      }
+    }
   }
 
   /// 当前角色快照（按 z_index 升序输出，供渲染后端绘制）
@@ -179,4 +863,22 @@ impl Runtime {
   pub fn rotation_style_default() -> RotationStyle {
     RotationStyle::AllAround
   }
+
+  /// 注入本帧输入快照（由适配器在每帧读取后调用）。
+  pub fn set_input(&mut self, input: InputState) {
+    self.input = input;
+  }
+
+  /// 当前输入快照（只读）。
+  pub fn input(&self) -> &InputState {
+    &self.input
+  }
+}
+
+/// 线程调度信号（内部）。
+enum Yield {
+  Frame,
+  Sleep(f32),
+  Done,
+  StopAll,
 }

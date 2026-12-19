@@ -28,3 +28,6 @@ promo/*.mp4
 promo/qa/
 promo/frames-*/
 promo/preview/
+
+# local workspace notes (not tracked)
+/.workspace/

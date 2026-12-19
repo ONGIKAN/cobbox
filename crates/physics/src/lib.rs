@@ -148,6 +148,16 @@ impl PhysicsWorld {
     }
   }
 
+  /// 设置刚体重力缩放（0 = 不受重力影响）。
+  pub fn set_gravity_scale(&mut self, id: &str, scale: f32) {
+    let Some(handles) = self.bodies.get(id).copied() else {
+      return;
+    };
+    if let Some(body) = self.world.bodies.get_mut(handles.body) {
+      body.set_gravity_scale(scale, true);
+    }
+  }
+
   /// 两角色当前是否处于接触（刚体碰撞）。
   pub fn touching(&self, a: &str, b: &str) -> bool {
     let (Some(ha), Some(hb)) = (self.bodies.get(a), self.bodies.get(b)) else {
@@ -214,6 +224,22 @@ impl BackendHook for PhysicsHook {
   fn touching(&self, a: &str, b: &str) -> bool {
     self.physics.touching(a, b)
   }
+
+  fn set_body_type(&mut self, id: &str, body_type: BodyType) {
+    self.physics.set_body_type(id, body_type);
+  }
+
+  fn set_friction(&mut self, id: &str, value: f32) {
+    self.physics.set_friction(id, value);
+  }
+
+  fn set_restitution(&mut self, id: &str, value: f32) {
+    self.physics.set_restitution(id, value);
+  }
+
+  fn set_gravity_scale(&mut self, id: &str, scale: f32) {
+    self.physics.set_gravity_scale(id, scale);
+  }
 }
 
 #[cfg(test)]
@@ -253,5 +279,18 @@ mod tests {
     }
     let (x1, y1) = physics.position("g").unwrap();
     assert_eq!((x0, y0), (x1, y1));
+  }
+
+  #[test]
+  fn zero_gravity_scale_keeps_dynamic_body_up() {
+    let mut physics = PhysicsWorld::new(1.0);
+    physics.add_body("b", &sample_def(BodyType::Dynamic), 0.0, 100.0, 40.0, 40.0);
+    physics.set_gravity_scale("b", 0.0);
+    let (_, y0) = physics.position("b").unwrap();
+    for _ in 0..120 {
+      physics.step(1000.0 / 60.0);
+    }
+    let (_, y1) = physics.position("b").unwrap();
+    assert!((y1 - y0).abs() < 1.0, "gravity_scale=0 应基本不下落：y0={y0}, y1={y1}");
   }
 }
