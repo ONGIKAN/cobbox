@@ -95,7 +95,9 @@ if (buildsStable) {
   cpSync(backupDemo, join(staging, 'demo'), { recursive: true });
   rmSync(backupDemo, { recursive: true, force: true });
 }
-writeFileSync(join(staging, 'demo', '.nojekyll'), '');
+if (existsSync(join(staging, 'demo'))) {
+  writeFileSync(join(staging, 'demo', '.nojekyll'), '');
+}
 
 if (buildsBeta) {
   console.log('== build editor (beta) ==');
@@ -109,7 +111,9 @@ if (buildsBeta) {
   cpSync(backupBeta, join(staging, 'demo-beta'), { recursive: true });
   rmSync(backupBeta, { recursive: true, force: true });
 }
-writeFileSync(join(staging, 'demo-beta', '.nojekyll'), '');
+if (existsSync(join(staging, 'demo-beta'))) {
+  writeFileSync(join(staging, 'demo-beta', '.nojekyll'), '');
+}
 
 const walk = (dir) => {
   const entries = [];

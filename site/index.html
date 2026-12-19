@@ -31,6 +31,7 @@
         <span class="brand-ver" title="当前稳定版">v0.17.1</span>
       </a>
       <nav class="site-nav">
+        <a href="#products"><span class="zh">CobBox 2</span><span class="en">CobBox 2</span></a>
         <a href="#features"><span class="zh">功能</span><span class="en">Features</span></a>
         <a href="#gallery"><span class="zh">截图</span><span class="en">Screens</span></a>
         <a href="#roadmap"><span class="zh">路线图</span><span class="en">Roadmap</span></a>
@@ -92,6 +93,67 @@
             <span class="en">Editor · infinite canvas · the camera frame is what players see</span>
           </figcaption>
         </figure>
+      </section>
+
+      <section class="section" id="products">
+        <div class="section-head">
+          <p class="eyebrow"><span class="dot"></span>Products</p>
+          <h2><span class="zh">两条产品线</span><span class="en">Two product lines</span></h2>
+          <p class="section-sub">
+            <span class="zh">CobBox 1 是当前稳定的积木游戏平台；CobBox 2 是用 Rust 重写核心的下一代引擎，正在开发中。</span>
+            <span class="en">CobBox 1 is the current stable block game maker; CobBox 2 is the next-generation engine with a Rust core, in active development.</span>
+          </p>
+        </div>
+
+        <div class="products">
+          <article class="product">
+            <div class="product-top">
+              <span class="product-badge is-stable"><span class="zh">稳定版</span><span class="en">Stable</span></span>
+              <span class="product-ver">v0.17.1</span>
+            </div>
+            <h3 class="product-name">CobBox 1</h3>
+            <p class="product-tagline">
+              <span class="zh">TypeScript + React + Blockly + Phaser 4 的轻量 2D 积木游戏平台：浏览器直接试玩，可导出单文件 HTML5，也有 Windows / 安卓安装包。</span>
+              <span class="en">A lightweight TS + React + Blockly + Phaser 4 2D block game maker: play in the browser, export a single-file HTML5, or install the Windows / Android app.</span>
+            </p>
+            <ul class="chips">
+              <li>Blockly</li>
+              <li>Phaser 4</li>
+              <li>.gproj</li>
+              <li>HTML5 导出</li>
+            </ul>
+            <div class="product-actions">
+              <a class="btn btn-primary" href="./demo/"><span class="zh">在线体验</span><span class="en">Try the demo</span> <span class="arrow">→</span></a>
+              <a class="btn" href="./demo-beta/"><span class="zh">测试版</span><span class="en">Beta demo</span></a>
+              <a class="btn btn-ghost" href="#download"><span class="zh">下载安装包</span><span class="en">Download</span></a>
+            </div>
+          </article>
+
+          <article class="product product-next">
+            <div class="product-top">
+              <span class="product-badge is-dev"><span class="zh">开发中</span><span class="en">In development</span></span>
+              <span class="product-ver">0.2.0-dev</span>
+            </div>
+            <h3 class="product-name">CobBox 2</h3>
+            <p class="product-tagline">
+              <span class="zh">用 Rust 重写引擎核心，混合双后端：同一套核心既可编 WASM 也可编原生；2D 物理基于 rapier2d，渲染后端 wgpu 预留，面向 Web 与原生双端演进。</span>
+              <span class="en">The engine core rewritten in Rust with a hybrid dual backend: one core compiles to both WASM and native. 2D physics on rapier2d, wgpu renderer reserved, evolving for Web and native.</span>
+            </p>
+            <ul class="chips">
+              <li>Rust</li>
+              <li>rapier2d</li>
+              <li>wgpu（预留）</li>
+              <li>WASM + 原生</li>
+            </ul>
+            <p class="product-status">
+              <span class="zh">核心骨架与第一批 IR 解释器已落地；在线演示与安装包尚未发布，暂不提供下载与试玩入口。</span>
+              <span class="en">The core skeleton and the first IR interpreter are in place; live demo and builds are not released yet, so no download or play entry is offered.</span>
+            </p>
+            <div class="product-actions">
+              <a class="btn" href="https://github.com/ONGIKAN/cobbox/tree/v2/box2d" target="_blank" rel="noreferrer"><span class="zh">查看源码（v2/box2d）</span><span class="en">Source on v2/box2d</span> <span class="arrow">→</span></a>
+            </div>
+          </article>
+        </div>
       </section>
 
       <section class="section" id="features">
@@ -672,6 +734,7 @@ npm run dev   # http://127.0.0.1:5183</code></pre>
         <a href="./demo/"><span class="zh">在线演示</span><span class="en">Live demo</span></a>
         <a href="./demo-beta/"><span class="zh">测试版演示</span><span class="en">Beta demo</span></a>
         <a href="https://github.com/ONGIKAN/cobbox" target="_blank" rel="noreferrer"><span class="zh">GitHub 仓库</span><span class="en">GitHub repo</span></a>
+        <a href="https://github.com/ONGIKAN/cobbox/tree/v2/box2d" target="_blank" rel="noreferrer"><span class="zh">CobBox 2（开发中）</span><span class="en">CobBox 2 (dev)</span></a>
         <a href="https://github.com/ONGIKAN/cobbox/blob/main/docs/技术方案-v1.md" target="_blank" rel="noreferrer"><span class="zh">技术方案</span><span class="en">Design doc</span></a>
       </nav>
       <p class="foot-community">
