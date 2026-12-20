@@ -4,6 +4,7 @@
 //! hat 触发，顺序 / 条件 / 重复 / 永久 / 等待 / 等待直到 / 广播；变量读写与角色场景状态变更。
 //! 物理与渲染仍经 [`BackendHook`] 注入，core 不直接依赖具体后端。
 
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
 use crate::ir::{CompiledProject, Hat, IRExpr, IRNode};
@@ -20,6 +21,17 @@ const MAX_ACCUMULATOR_MS: f32 = 250.0;
 const MAX_STEPS: u32 = 5;
 /// 单线程每帧最多执行的 IR 指令数，防止死循环卡死渲染帧
 const INSTRUCTION_BUDGET: u32 = 2000;
+
+/// 确定性 PRNG 初始种子（固定值：同工程多次运行序列可复现）。
+const RNG_SEED: u64 = 0x9E37_79B9_7F4A_7C15;
+
+/// xorshift64 状态推进；返回下一个伪随机 u64。
+fn xorshift64(mut x: u64) -> u64 {
+  x ^= x << 13;
+  x ^= x >> 7;
+  x ^= x << 17;
+  x
+}
 
 /// 后端注入点：物理步进、结果回写与物理属性变更由具体后端（原生 / WASM）实现。
 pub trait BackendHook {
@@ -78,6 +90,8 @@ struct Ctx<'a> {
   sprites: &'a mut HashMap<String, SpriteState>,
   variables: &'a mut HashMap<String, VariableValue>,
   input: &'a InputState,
+  binding_keys: &'a HashMap<String, Vec<String>>,
+  rng: &'a RefCell<u64>,
   hook: &'a mut dyn BackendHook,
   pending_broadcasts: &'a mut Vec<String>,
   elapsed_ms: f32,
@@ -140,9 +154,16 @@ impl<'a> Ctx<'a> {
       IRExpr::Random { min, max } => {
         let lo = self.eval(sprite_id, min).as_number().round();
         let hi = self.eval(sprite_id, max).as_number().round();
-        let (a, _) = if lo <= hi { (lo, hi) } else { (hi, lo) };
-        // TODO(M2): 接入确定性 PRNG；当前按区间下限返回，避免引入重型依赖。
-        EvalValue::Number(a)
+        let (a, b) = if lo <= hi { (lo, hi) } else { (hi, lo) };
+        let mut rng = self.rng.borrow_mut();
+        *rng = xorshift64(*rng);
+        let span = (b - a) as i64;
+        let value = if span <= 0 {
+          a
+        } else {
+          a + (*rng % (span as u64 + 1)) as f64
+        };
+        EvalValue::Number(value)
       }
       IRExpr::Round { value } => EvalValue::Number(self.eval(sprite_id, value).as_number().round()),
       IRExpr::Touching { target } => {
@@ -188,7 +209,16 @@ impl<'a> Ctx<'a> {
   }
 
   fn binding_active(&self, id: &str) -> bool {
-    self.input.touch_bindings.contains(id) || self.input.keys_down.contains(id)
+    if self.input.touch_bindings.contains(id) {
+      return true;
+    }
+    if let Some(keys) = self.binding_keys.get(id) {
+      if keys.iter().any(|k| self.input.keys_down.contains(k)) {
+        return true;
+      }
+    }
+    // 兼容旧版：未配置绑定的事件 id 可直接作为按键 code 命中。
+    self.input.keys_down.contains(id)
   }
 
   fn touching(&self, sprite_id: &str, target: &crate::ir::TouchingTarget) -> bool {
@@ -532,6 +562,8 @@ pub struct Runtime {
   project: CompiledProject,
   sprites: HashMap<String, SpriteState>,
   variables: HashMap<String, VariableValue>,
+  binding_keys: HashMap<String, Vec<String>>,
+  rng: RefCell<u64>,
   hook: Box<dyn BackendHook>,
   accumulator: f32,
   started: bool,
@@ -573,10 +605,23 @@ impl Runtime {
       .iter()
       .map(|v| (v.id.clone(), v.value.clone()))
       .collect();
+    let binding_keys: HashMap<String, Vec<String>> = project
+      .input
+      .as_ref()
+      .map(|input| {
+        input
+          .bindings
+          .iter()
+          .map(|b| (b.id.clone(), b.keys.clone()))
+          .collect()
+      })
+      .unwrap_or_default();
     Self {
       project,
       sprites,
       variables,
+      binding_keys,
+      rng: RefCell::new(RNG_SEED),
       hook,
       accumulator: 0.0,
       started: false,
@@ -652,13 +697,14 @@ impl Runtime {
   }
 
   fn binding_ids_down(&self) -> HashSet<String> {
-    self
-      .input
-      .touch_bindings
-      .iter()
-      .chain(self.input.keys_down.iter())
-      .cloned()
-      .collect()
+    let mut out: HashSet<String> = self.input.touch_bindings.iter().cloned().collect();
+    out.extend(self.input.keys_down.iter().cloned());
+    for (id, keys) in &self.binding_keys {
+      if keys.iter().any(|k| self.input.keys_down.contains(k)) {
+        out.insert(id.clone());
+      }
+    }
+    out
   }
 
   fn handle_hats(&mut self) {
@@ -698,7 +744,16 @@ impl Runtime {
   }
 
   fn binding_active(&self, id: &str) -> bool {
-    self.input.touch_bindings.contains(id) || self.input.keys_down.contains(id)
+    if self.input.touch_bindings.contains(id) {
+      return true;
+    }
+    if let Some(keys) = self.binding_keys.get(id) {
+      if keys.iter().any(|k| self.input.keys_down.contains(k)) {
+        return true;
+      }
+    }
+    // 兼容旧版：未配置绑定的事件 id 可直接作为按键 code 命中。
+    self.input.keys_down.contains(id)
   }
 
   fn contains_point(&self, sprite_id: &str, x: f32, y: f32) -> bool {
@@ -755,6 +810,8 @@ impl Runtime {
             sprites: &mut self.sprites,
             variables: &mut self.variables,
             input: &self.input,
+            binding_keys: &self.binding_keys,
+            rng: &self.rng,
             hook: &mut *self.hook,
             pending_broadcasts: &mut self.pending_broadcasts,
             elapsed_ms: elapsed,

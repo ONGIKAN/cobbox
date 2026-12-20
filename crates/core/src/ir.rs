@@ -262,5 +262,7 @@ pub struct CompiledProject {
   pub assets: Vec<crate::model::AssetDef>,
   pub variables: Vec<crate::model::VariableDef>,
   pub sprites: Vec<crate::model::SpriteDef>,
+  #[serde(default)]
+  pub input: Option<crate::model::InputConfig>,
   pub scripts: Vec<CompiledScript>,
 }

@@ -179,6 +179,13 @@ pub struct InputBinding {
   pub keys: Vec<String>,
 }
 
+/// 输入事件配置：core 仅消费按键绑定；触屏控件布局字段由编辑器 / 前端处理，反序列化时忽略。
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct InputConfig {
+  #[serde(default)]
+  pub bindings: Vec<InputBinding>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProjectMeta {
   pub id: String,
@@ -199,8 +206,8 @@ pub struct ProjectDoc {
   pub sprites: Vec<SpriteDef>,
   #[serde(skip_serializing_if = "Option::is_none")]
   pub groups: Option<Vec<SpriteGroupDef>>,
-  #[serde(skip_serializing_if = "Option::is_none")]
-  pub input: Option<serde_json::Value>,
+  #[serde(skip_serializing_if = "Option::is_none", default)]
+  pub input: Option<InputConfig>,
   /// spriteId -> Blockly 序列化工作区状态
   pub scripts: std::collections::HashMap<String, serde_json::Value>,
 }

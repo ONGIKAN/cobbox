@@ -46,6 +46,7 @@ mod tests {
         physics: None,
       }],
       scripts: vec![],
+      input: None,
     }
   }
 
@@ -422,5 +423,78 @@ mod tests {
     let end = runtime.sprite_state("sprite_cat").expect("角色存在");
     assert!((end.x - 100.0).abs() < 1e-3, "x 应收敛到 100：{}", end.x);
     assert!(end.y.abs() < 1e-3, "y 应收敛到 0：{}", end.y);
+  }
+
+  // ── M2：输入绑定映射 + 确定性 PRNG ──
+
+  #[test]
+  fn input_binding_fires_on_bound_key() {
+    let mut project = sample_project();
+    project.input = Some(model::InputConfig {
+      bindings: vec![model::InputBinding {
+        id: "jump".to_string(),
+        name: "跳跃".to_string(),
+        keys: vec!["Space".to_string(), "ArrowUp".to_string()],
+      }],
+    });
+    project.scripts = vec![CompiledScript {
+      sprite_id: "sprite_cat".to_string(),
+      hat: Hat::Input {
+        binding_id: "jump".to_string(),
+      },
+      body: vec![IRNode::SetVar {
+        var_id: "var_score".to_string(),
+        value: num(1.0),
+      }],
+    }];
+    let mut runtime = runtime::Runtime::new(project);
+    runtime.start();
+
+    let mut input = crate::script::InputState::default();
+    input.keys_down.insert("Space".to_string());
+    runtime.set_input(input);
+    for _ in 0..5 {
+      runtime.advance(runtime::FIXED_DT_MS);
+    }
+    assert_eq!(
+      runtime.variable("var_score"),
+      Some(&VariableValue::Number(1.0))
+    );
+  }
+
+  #[test]
+  fn random_is_deterministic_and_in_range() {
+    let mut project = sample_project();
+    project.scripts = vec![CompiledScript {
+      sprite_id: "sprite_cat".to_string(),
+      hat: Hat::Flag,
+      body: vec![IRNode::SetVar {
+        var_id: "var_score".to_string(),
+        value: IRExpr::Random {
+          min: Box::new(num(1.0)),
+          max: Box::new(num(6.0)),
+        },
+      }],
+    }];
+
+    let mut r1 = runtime::Runtime::new(project.clone());
+    r1.start();
+    for _ in 0..5 {
+      r1.advance(runtime::FIXED_DT_MS);
+    }
+    let v1 = r1.variable("var_score").cloned();
+
+    let mut r2 = runtime::Runtime::new(project.clone());
+    r2.start();
+    for _ in 0..5 {
+      r2.advance(runtime::FIXED_DT_MS);
+    }
+    let v2 = r2.variable("var_score").cloned();
+
+    assert_eq!(v1, v2, "相同种子下随机序列应可复现");
+    match v1 {
+      Some(VariableValue::Number(n)) => assert!((1.0..=6.0).contains(&n), "随机值应落在区间内：{n}"),
+      other => panic!("应为数值变量：{other:?}"),
+    }
   }
 }
