@@ -227,4 +227,4 @@ cobbox/
 
 ## License
 
-Apache License 2.0，见 [LICENSE](./LICENSE)。
+MIT + NO CLAUDE License (MITNC-1.0)，见 [LICENSE](./LICENSE)。
