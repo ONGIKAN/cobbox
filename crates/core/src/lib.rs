@@ -497,4 +497,43 @@ mod tests {
       other => panic!("应为数值变量：{other:?}"),
     }
   }
+
+  // ── M2：输入快照 JSON 往返 + 文本变量回读 ──
+
+  #[test]
+  fn input_state_roundtrips_through_json() {
+    let mut input = crate::script::InputState::default();
+    input.keys_down.insert("Space".to_string());
+    input.mouse_x = 12.0;
+    input.dragging_id = Some("sprite_cat".to_string());
+    let json = serde_json::to_string(&input).expect("序列化");
+    let back: crate::script::InputState = serde_json::from_str(&json).expect("反序列化");
+    assert!(back.keys_down.contains("Space"));
+    assert_eq!(back.mouse_x, 12.0);
+    assert_eq!(back.dragging_id, Some("sprite_cat".to_string()));
+  }
+
+  #[test]
+  fn text_variable_stored_and_read_back() {
+    let mut project = sample_project();
+    project.scripts = vec![CompiledScript {
+      sprite_id: "sprite_cat".to_string(),
+      hat: Hat::Flag,
+      body: vec![IRNode::SetVar {
+        var_id: "var_score".to_string(),
+        value: IRExpr::Const {
+          value: ConstValue::Text("hello".to_string()),
+        },
+      }],
+    }];
+    let mut runtime = runtime::Runtime::new(project);
+    runtime.start();
+    for _ in 0..5 {
+      runtime.advance(runtime::FIXED_DT_MS);
+    }
+    assert_eq!(
+      runtime.variable("var_score"),
+      Some(&VariableValue::Text("hello".to_string()))
+    );
+  }
 }

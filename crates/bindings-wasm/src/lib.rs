@@ -4,7 +4,9 @@
 //! 对应混合双后端目标。M1 暴露工程加载、固定帧步进、快照读取与基础物理操作。
 
 use cobbox_core::ir::CompiledProject;
+use cobbox_core::model::{BodyType, VariableValue};
 use cobbox_core::runtime::Runtime;
+use cobbox_core::script::InputState;
 use cobbox_physics::{PhysicsHook, PhysicsWorld};
 use cobbox_render::RenderItem;
 use serde::Serialize;
@@ -16,6 +18,23 @@ struct VisualSnapshot {
   items: Vec<RenderItem>,
   running: bool,
   elapsed_seconds: f32,
+}
+
+/// 变量对外视图：标注类型与值，便于前端按类型渲染。
+#[derive(Serialize)]
+struct VariableView {
+  #[serde(rename = "type")]
+  kind: &'static str,
+  value: serde_json::Value,
+}
+
+fn parse_body_type(raw: &str) -> Result<BodyType, String> {
+  match raw {
+    "static" => Ok(BodyType::Static),
+    "kinematic" => Ok(BodyType::Kinematic),
+    "dynamic" => Ok(BodyType::Dynamic),
+    other => Err(format!("未知刚体类型: {other}")),
+  }
 }
 
 /// 引擎会话：持有核心运行时；物理后端由运行时内的 Hook 承载。
@@ -80,5 +99,61 @@ impl CobBoxEngine {
 
   pub fn touching(&self, a: &str, b: &str) -> bool {
     self.runtime.hook().touching(a, b)
+  }
+
+  // ── 输入注入与状态读取 ──
+
+  /// 从输入 JSON 注入当前帧输入快照（按键 / 触屏绑定 / 鼠标 / 拖动）。
+  pub fn set_input_json(&mut self, input_json: &str) -> Result<(), String> {
+    let input: InputState =
+      serde_json::from_str(input_json).map_err(|e| format!("输入解析失败: {e}"))?;
+    self.runtime.set_input(input);
+    Ok(())
+  }
+
+  /// 读取工程变量；不存在返回空结果。
+  pub fn variable_json(&self, id: &str) -> Result<String, String> {
+    let Some(var) = self.runtime.variable(id) else {
+      return Ok("null".to_string());
+    };
+    let view = match var {
+      VariableValue::Number(n) => VariableView {
+        kind: "number",
+        value: serde_json::Value::from(*n),
+      },
+      VariableValue::Text(s) => VariableView {
+        kind: "text",
+        value: serde_json::Value::from(s.as_str()),
+      },
+    };
+    serde_json::to_string(&view).map_err(|e| e.to_string())
+  }
+
+  /// 读取角色运行时状态快照（JSON）；角色不存在返回空结果。
+  pub fn sprite_state_json(&self, id: &str) -> Result<String, String> {
+    let Some(state) = self.runtime.sprite_state(id) else {
+      return Ok("null".to_string());
+    };
+    serde_json::to_string(state).map_err(|e| e.to_string())
+  }
+
+  // ── 物理属性操作（经运行时 Hook 转发到 rapier 世界） ──
+
+  pub fn set_body_type(&mut self, id: &str, body_type: &str) -> Result<(), String> {
+    let body_type = parse_body_type(body_type)?;
+    self.runtime.hook_mut().set_body_type(id, body_type);
+    Ok(())
+  }
+
+  pub fn set_friction(&mut self, id: &str, value: f32) {
+    self.runtime.hook_mut().set_friction(id, value);
+  }
+
+  pub fn set_restitution(&mut self, id: &str, value: f32) {
+    self.runtime.hook_mut().set_restitution(id, value);
+  }
+
+  pub fn set_gravity_scale(&mut self, id: &str, scale: f32) {
+    self.runtime.hook_mut().set_gravity_scale(id, scale);
   }
 }

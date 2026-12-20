@@ -6,10 +6,12 @@
 
 use std::collections::HashSet;
 
+use serde::{Deserialize, Serialize};
+
 use crate::model::VariableValue;
 
 /// 运行时输入快照（Scratch 坐标系）。对应旧版 `adapter.ts` 的 `InputState`。
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct InputState {
   /// 当前按住的按键 code 集合
   pub keys_down: HashSet<String>,
