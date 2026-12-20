@@ -91,6 +91,18 @@ pub(crate) struct Frame {
   pub(crate) repeat_left: u32,
 }
 
+/// 跨帧滑行状态：记录起点、终点与剩余帧数，逐帧线性插值（对齐旧版 generator 滑行语义）。
+pub(crate) struct GlideState {
+  pub(crate) from_x: f32,
+  pub(crate) from_y: f32,
+  pub(crate) to_x: f32,
+  pub(crate) to_y: f32,
+  /// 总滑行帧数（按固定步长折算）。
+  pub(crate) frames: u32,
+  /// 已完成帧数。
+  pub(crate) done: u32,
+}
+
 /// 一个 hat 触发出的协程式脚本线程。
 pub(crate) struct Thread {
   pub(crate) sprite_id: String,
@@ -102,6 +114,8 @@ pub(crate) struct Thread {
   pub(crate) done: bool,
   /// 永久循环：帧结束后重新压入 body 帧并让出一帧。
   pub(crate) forever: bool,
+  /// 跨帧滑行协程上下文；存在即线程当前处于滑行分段中。
+  pub(crate) glide: Option<GlideState>,
 }
 
 impl Thread {
@@ -118,6 +132,7 @@ impl Thread {
       wait_until_ms: 0.0,
       done: false,
       forever,
+      glide: None,
     }
   }
 }

@@ -9,7 +9,7 @@ use std::collections::{HashMap, HashSet};
 use crate::ir::{CompiledProject, Hat, IRExpr, IRNode};
 use crate::model::{BodyType, RotationStyle, VariableValue};
 pub use crate::scene::{SpriteState, SpriteVisual};
-use crate::script::{normalize_direction, EvalValue, Frame, InputState, Thread};
+use crate::script::{normalize_direction, EvalValue, Frame, GlideState, InputState, Thread};
 
 /// 固定逻辑帧步长（毫秒）：1000 / 60
 pub const FIXED_DT_MS: f32 = 1000.0 / 60.0;
@@ -68,6 +68,8 @@ enum NodeSignal {
   PushFrame { body: Vec<IRNode>, repeat_left: u32 },
   /// 进入永久循环，压入给定 body 帧
   EnterForever(Vec<IRNode>),
+  /// 进入跨帧滑行：已初始化线程滑行上下文，本帧让出，后续由滑行状态逐帧推进
+  EnterGlide(GlideState),
 }
 
 /// 执行上下文：借用运行时的工程、角色、变量、输入与后端 Hook。
@@ -253,6 +255,31 @@ impl<'a> Ctx<'a> {
           sprite.y = ty;
         }
         NodeSignal::Continue
+      }
+      IRNode::Glide { seconds, x, y } => {
+        let seconds = self.num(sprite_id, seconds);
+        let to_x = self.num(sprite_id, x);
+        let to_y = self.num(sprite_id, y);
+        let Some((from_x, from_y)) = self.sprites.get(sprite_id).map(|s| (s.x, s.y)) else {
+          return NodeSignal::Continue;
+        };
+        // 时长非正：直接就位，不进入跨帧滑行。
+        if seconds <= 0.0 {
+          if let Some(sprite) = self.sprites.get_mut(sprite_id) {
+            sprite.x = to_x;
+            sprite.y = to_y;
+          }
+          return NodeSignal::Continue;
+        }
+        let frames = ((seconds * 1000.0) / FIXED_DT_MS).round().max(1.0) as u32;
+        NodeSignal::EnterGlide(GlideState {
+          from_x,
+          from_y,
+          to_x,
+          to_y,
+          frames,
+          done: 0,
+        })
       }
       IRNode::ChangeX { value } => {
         let value = self.num(sprite_id, value);
@@ -496,8 +523,7 @@ impl<'a> Ctx<'a> {
       | IRNode::PlaySound { .. }
       | IRNode::StopSounds
       | IRNode::SetVolume { .. }
-      | IRNode::SetDraggable { .. }
-      | IRNode::Glide { .. } => NodeSignal::Continue,
+      | IRNode::SetDraggable { .. } => NodeSignal::Continue,
     }
   }
 }
@@ -766,11 +792,35 @@ impl Runtime {
     }
   }
 
+  /// 推进跨帧滑行一个插值分段；完成后清空线程滑行上下文。
+  fn advance_glide(thread: &mut Thread, ctx: &mut Ctx<'_>) {
+    let Some(glide) = thread.glide.as_mut() else {
+      return;
+    };
+    glide.done += 1;
+    let t = (glide.done as f32 / glide.frames as f32).min(1.0);
+    let x = glide.from_x + (glide.to_x - glide.from_x) * t;
+    let y = glide.from_y + (glide.to_y - glide.from_y) * t;
+    if let Some(sprite) = ctx.sprites.get_mut(&thread.sprite_id) {
+      sprite.x = x;
+      sprite.y = y;
+    }
+    if glide.done >= glide.frames {
+      thread.glide = None;
+    }
+  }
+
   /// 推进单个线程；返回调度信号。
   fn step_thread(thread: &mut Thread, ctx: &mut Ctx<'_>) -> Yield {
     let sprite_id = thread.sprite_id.clone();
 
     loop {
+      // 跨帧滑行优先：未完成则推进一个插值分段并让出一帧，结束后再继续后续积木。
+      if thread.glide.is_some() {
+        Self::advance_glide(thread, ctx);
+        return Yield::Frame;
+      }
+
       let Some(frame) = thread.frames.last_mut() else {
         return Yield::Done;
       };
@@ -822,6 +872,12 @@ impl Runtime {
             index: 0,
             repeat_left: 0,
           });
+        }
+        NodeSignal::EnterGlide(state) => {
+          thread.glide = Some(state);
+          // 进入滑行当帧先就位第一分段，对齐旧版 generator 首帧插值。
+          Self::advance_glide(thread, ctx);
+          return Yield::Frame;
         }
       }
     }

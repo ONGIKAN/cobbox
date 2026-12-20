@@ -322,4 +322,105 @@ mod tests {
     assert_eq!(recorder.velocities.len(), 1);
     assert_eq!(recorder.velocities[0], (5.0, 2.0));
   }
+
+  // ── M2：旧 .gproj / 旧编译链 camelCase 兼容加载 ──
+
+  #[test]
+  fn loads_camel_case_project_json() {
+    // 旧版 Blockly 编译链与 .gproj 使用 camelCase（zIndex / rotationStyle / assetId ...），
+    // Rust 核心需同时接受 snake_case 与 camelCase 反序列化。
+    let json = r##"{
+      "stage": { "width": 960, "height": 540, "background": "#8fd3ff" },
+      "assets": [
+        { "id": "a1", "name": "图", "kind": "image", "dataUrl": "data:image/svg+xml,x" }
+      ],
+      "variables": [ { "id": "v1", "name": "分数", "value": 0 } ],
+      "sprites": [
+        {
+          "id": "s1", "name": "小猫", "x": 0, "y": 0, "rotation": 90, "size": 100,
+          "visible": true, "zIndex": 2, "rotationStyle": "left-right", "groupId": "g1",
+          "costumes": [ { "name": "c1", "assetId": "ac1" } ],
+          "sounds": []
+        }
+      ],
+      "scripts": [
+        {
+          "spriteId": "s1",
+          "hat": { "kind": "flag" },
+          "body": [
+            { "op": "gotoSprite", "spriteId": "s1" },
+            { "op": "glide", "seconds": { "kind": "const", "value": 1 }, "x": { "kind": "const", "value": 100 }, "y": { "kind": "const", "value": 0 } },
+            { "op": "ifElse", "cond": { "kind": "const", "value": 1 }, "then": [ { "op": "nextCostume" } ], "else": [] },
+            { "op": "setVar", "varId": "v1", "value": { "kind": "const", "value": 5 } }
+          ]
+        }
+      ]
+    }"##;
+    let project: CompiledProject = serde_json::from_str(json).expect("camelCase 反序列化");
+
+    let sprite = &project.sprites[0];
+    assert_eq!(sprite.z_index, 2);
+    assert_eq!(sprite.rotation_style, RotationStyle::LeftRight);
+    assert_eq!(sprite.group_id, Some("g1".to_string()));
+    assert_eq!(sprite.costumes[0].asset_id, "ac1");
+    assert!(project.assets[0].data_url.is_some());
+    let script = &project.scripts[0];
+    assert_eq!(script.sprite_id, "s1");
+
+    // 驼峰变体标签对齐旧编译链产出。
+    match &script.body[0] {
+      IRNode::GotoSprite { sprite_id } => assert_eq!(sprite_id, "s1"),
+      other => panic!("应为 gotoSprite，实际 {other:?}"),
+    }
+    assert!(matches!(&script.body[1], IRNode::Glide { .. }));
+    match &script.body[2] {
+      IRNode::IfElse { then, .. } => {
+        assert!(matches!(&then[0], IRNode::NextCostume));
+      }
+      other => panic!("应为 ifElse，实际 {other:?}"),
+    }
+    match &script.body[3] {
+      IRNode::SetVar { var_id, value } => {
+        assert_eq!(var_id, "v1");
+        assert_eq!(value, &num(5.0));
+      }
+      other => panic!("应为 setVar，实际 {other:?}"),
+    }
+  }
+
+  // ── M2：Glide 跨帧滑行协程 ──
+
+  #[test]
+  fn glide_interpolates_over_frames() {
+    let mut project = sample_project();
+    project.sprites[0].x = 0.0;
+    project.sprites[0].y = 0.0;
+    project.scripts = vec![CompiledScript {
+      sprite_id: "sprite_cat".to_string(),
+      hat: Hat::Flag,
+      body: vec![IRNode::Glide {
+        seconds: num(1.0),
+        x: num(100.0),
+        y: num(0.0),
+      }],
+    }];
+    let mut runtime = runtime::Runtime::new(project);
+    runtime.start();
+
+    // 中途帧：尚未到达目标，x 应落在 0..100 之间。
+    for _ in 0..10 {
+      runtime.advance(runtime::FIXED_DT_MS);
+    }
+    let mid = runtime.sprite_state("sprite_cat").expect("角色存在");
+    assert!(mid.x > 0.0 && mid.x < 100.0, "中途 x 应在区间内：{}", mid.x);
+    assert!(mid.y.abs() < 1e-3, "y 应基本不变：{}", mid.y);
+
+    // 推进满 60 帧：应滑行到目标位置。
+    for _ in 0..50 {
+      runtime.advance(runtime::FIXED_DT_MS);
+    }
+    let end = runtime.sprite_state("sprite_cat").expect("角色存在");
+    assert!((end.x - 100.0).abs() < 1e-3, "x 应收敛到 100：{}", end.x);
+    assert!(end.y.abs() < 1e-3, "y 应收敛到 0：{}", end.y);
+  }
 }

@@ -32,7 +32,7 @@ pub struct AssetDef {
   pub id: String,
   pub name: String,
   pub kind: AssetKind,
-  #[serde(skip_serializing_if = "Option::is_none")]
+  #[serde(skip_serializing_if = "Option::is_none", alias = "dataUrl")]
   pub data_url: Option<String>,
   #[serde(skip_serializing_if = "Option::is_none")]
   pub path: Option<String>,
@@ -41,6 +41,7 @@ pub struct AssetDef {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CostumeDef {
   pub name: String,
+  #[serde(alias = "assetId")]
   pub asset_id: String,
 }
 
@@ -48,6 +49,7 @@ pub struct CostumeDef {
 pub struct SoundDef {
   pub id: String,
   pub name: String,
+  #[serde(alias = "assetId")]
   pub asset_id: String,
 }
 
@@ -130,10 +132,11 @@ pub struct SpriteDef {
   /// 大小百分比
   pub size: f32,
   pub visible: bool,
+  #[serde(alias = "zIndex")]
   pub z_index: i32,
-  #[serde(default)]
+  #[serde(default, alias = "rotationStyle")]
   pub rotation_style: RotationStyle,
-  #[serde(skip_serializing_if = "Option::is_none")]
+  #[serde(skip_serializing_if = "Option::is_none", alias = "groupId")]
   pub group_id: Option<String>,
   pub costumes: Vec<CostumeDef>,
   pub sounds: Vec<SoundDef>,
@@ -180,13 +183,14 @@ pub struct InputBinding {
 pub struct ProjectMeta {
   pub id: String,
   pub name: String,
+  #[serde(alias = "updatedAt")]
   pub updated_at: String,
 }
 
 /// 工程文件根结构（`.gproj`）。`scripts` 保留前端 Blockly 序列化状态，核心按需编译为 IR。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProjectDoc {
-  #[serde(default = "default_schema_version")]
+  #[serde(default = "default_schema_version", alias = "schemaVersion")]
   pub schema_version: u8,
   pub meta: ProjectMeta,
   pub stage: StageDef,
