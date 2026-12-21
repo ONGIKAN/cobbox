@@ -38,7 +38,7 @@ impl From<&SpriteVisual> for RenderItem {
       z_index: v.z_index,
       rotation_style: v.rotation_style,
       costume_index: v.costume_index,
-      asset_id: None,
+      asset_id: v.asset_id.clone(),
     }
   }
 }
@@ -54,30 +54,71 @@ pub trait RenderBackend {
 }
 
 /// 从核心快照批量生成渲染图元。
+///
+/// 不可见角色不产出图元；剩余图元按 `z_index` 稳定升序排列，保证后端按从底到顶绘制。
 pub fn items_from_visuals(visuals: &[SpriteVisual]) -> Vec<RenderItem> {
-  visuals.iter().map(RenderItem::from).collect()
+  let mut items: Vec<RenderItem> = visuals
+    .iter()
+    .filter(|v| v.visible)
+    .map(RenderItem::from)
+    .collect();
+  items.sort_by_key(|i| i.z_index);
+  items
 }
 
 #[cfg(test)]
 mod tests {
   use super::*;
 
-  #[test]
-  fn converts_visuals_to_items() {
-    let visual = SpriteVisual {
-      id: "a".to_string(),
+  fn visual(
+    id: &str,
+    z_index: i32,
+    visible: bool,
+    asset_id: Option<&str>,
+  ) -> SpriteVisual {
+    SpriteVisual {
+      id: id.to_string(),
       x: 10.0,
       y: -20.0,
       direction: 90.0,
       size: 100.0,
-      visible: true,
-      z_index: 1,
+      visible,
+      z_index,
       rotation_style: RotationStyle::LeftRight,
       costume_index: 0,
-    };
+      asset_id: asset_id.map(|s| s.to_string()),
+    }
+  }
+
+  #[test]
+  fn converts_visuals_to_items() {
+    let visual = visual("a", 1, true, Some("ac1"));
     let items = items_from_visuals(&[visual]);
     assert_eq!(items.len(), 1);
     assert_eq!(items[0].x, 10.0);
     assert_eq!(items[0].y, -20.0);
+    assert_eq!(items[0].asset_id, Some("ac1".to_string()));
+  }
+
+  #[test]
+  fn sorts_by_z_index_and_drops_invisible() {
+    // 输入顺序打乱，且混入不可见角色；输出应按 z_index 升序并剔除不可见项。
+    let visuals = vec![
+      visual("back", 5, true, None),
+      visual("hidden", 2, false, None),
+      visual("front", 1, true, None),
+      visual("mid", 3, true, None),
+    ];
+    let items = items_from_visuals(&visuals);
+    let order: Vec<&str> = items.iter().map(|i| i.id.as_str()).collect();
+    assert_eq!(order, vec!["front", "mid", "back"]);
+    assert!(items.iter().all(|i| i.visible));
+  }
+
+  #[test]
+  fn asset_id_is_passed_through_to_item() {
+    let visuals = vec![visual("a", 1, true, Some("tex-9"))];
+    let items = items_from_visuals(&visuals);
+    assert_eq!(items[0].asset_id, Some("tex-9".to_string()));
   }
 }

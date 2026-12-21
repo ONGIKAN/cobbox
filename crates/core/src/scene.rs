@@ -30,6 +30,8 @@ pub struct SpriteVisual {
   pub z_index: i32,
   pub rotation_style: RotationStyle,
   pub costume_index: usize,
+  /// 当前造型对应的素材 id（由运行时从工程资源表解析，后端据此取纹理）
+  pub asset_id: Option<String>,
 }
 
 impl From<&SpriteState> for SpriteVisual {
@@ -44,6 +46,7 @@ impl From<&SpriteState> for SpriteVisual {
       z_index: s.z_index,
       rotation_style: s.rotation_style,
       costume_index: s.costume_index,
+      asset_id: None,
     }
   }
 }

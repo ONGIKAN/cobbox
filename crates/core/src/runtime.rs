@@ -940,9 +940,25 @@ impl Runtime {
     }
   }
 
-  /// 当前角色快照（按 z_index 升序输出，供渲染后端绘制）
+  /// 当前角色快照（跳过不可见角色，按 z_index 升序输出，供渲染后端绘制）。
+  /// 造型素材 id 由工程资源表按当前造型索引解析，填充到快照供后端取纹理。
   pub fn visuals(&self) -> Vec<SpriteVisual> {
-    let mut visuals: Vec<SpriteVisual> = self.sprites.values().map(SpriteVisual::from).collect();
+    let mut visuals: Vec<SpriteVisual> = self
+      .sprites
+      .values()
+      .filter(|s| s.visible)
+      .map(|s| {
+        let mut visual = SpriteVisual::from(s);
+        visual.asset_id = self
+          .project
+          .sprites
+          .iter()
+          .find(|p| p.id == s.id)
+          .and_then(|p| p.costumes.get(s.costume_index))
+          .map(|c| c.asset_id.clone());
+        visual
+      })
+      .collect();
     visuals.sort_by_key(|v| v.z_index);
     visuals
   }

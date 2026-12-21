@@ -536,4 +536,35 @@ mod tests {
       Some(&VariableValue::Text("hello".to_string()))
     );
   }
+
+  // ── M3：快照造型素材解析 + 不可见角色剔除 ──
+
+  #[test]
+  fn visuals_expose_costume_asset_id_and_drop_invisible() {
+    let mut project = sample_project();
+    project.sprites[0].costumes = vec![CostumeDef {
+      name: "c1".to_string(),
+      asset_id: "ac1".to_string(),
+    }];
+    project.sprites.push(SpriteDef {
+      id: "ghost".to_string(),
+      name: "幽灵".to_string(),
+      x: 0.0,
+      y: 0.0,
+      rotation: 90.0,
+      size: 100.0,
+      visible: false,
+      z_index: 0,
+      rotation_style: RotationStyle::AllAround,
+      group_id: None,
+      costumes: vec![],
+      sounds: vec![],
+      physics: None,
+    });
+    let runtime = runtime::Runtime::new(project);
+    let visuals = runtime.visuals();
+    assert_eq!(visuals.len(), 1, "不可见角色不应进入快照");
+    assert_eq!(visuals[0].id, "sprite_cat");
+    assert_eq!(visuals[0].asset_id, Some("ac1".to_string()));
+  }
 }
