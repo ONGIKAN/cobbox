@@ -54,6 +54,12 @@ pub trait BackendHook {
   fn set_restitution(&mut self, _id: &str, _value: f32) {}
   /// 设置重力缩放（默认空实现）
   fn set_gravity_scale(&mut self, _id: &str, _scale: f32) {}
+  /// 从物理世界移除角色刚体与碰撞体；返回是否确实移除了已存在的刚体（默认 false）
+  fn remove_body(&mut self, _id: &str) -> bool {
+    false
+  }
+  /// 切换碰撞体为传感器 / 实体（默认空实现）
+  fn set_sensor(&mut self, _id: &str, _sensor: bool) {}
   /// 两角色是否接触（默认 false）
   fn touching(&self, _a: &str, _b: &str) -> bool {
     false

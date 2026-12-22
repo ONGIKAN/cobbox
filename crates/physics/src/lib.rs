@@ -66,7 +66,8 @@ impl PhysicsWorld {
     let collider = collider
       .density(def.density)
       .friction(def.friction)
-      .restitution(def.restitution);
+      .restitution(def.restitution)
+      .sensor(def.sensor);
 
     let (body, collider) = self.world.insert(builder, collider);
     self.bodies.insert(
@@ -170,6 +171,50 @@ impl PhysicsWorld {
       .unwrap_or(false)
   }
 
+  /// 角色是否已在物理世界中创建刚体。
+  pub fn has_body(&self, id: &str) -> bool {
+    self.bodies.contains_key(id)
+  }
+
+  /// 从物理世界移除角色刚体及其附着碰撞体。返回是否确实移除了已存在的刚体。
+  pub fn remove_body(&mut self, id: &str) -> bool {
+    let Some(handles) = self.bodies.remove(id) else {
+      return false;
+    };
+    self.world.bodies.remove(
+      handles.body,
+      &mut self.world.islands,
+      &mut self.world.colliders,
+      &mut self.world.impulse_joints,
+      &mut self.world.multibody_joints,
+      &mut self.world.soft_bodies,
+      true,
+    );
+    true
+  }
+
+  /// 运行时切换碰撞体为传感器（true）或实体（false）。
+  pub fn set_sensor(&mut self, id: &str, sensor: bool) {
+    let Some(handles) = self.bodies.get(id).copied() else {
+      return;
+    };
+    if let Some(collider) = self.world.colliders.get_mut(handles.collider) {
+      collider.set_sensor(sensor);
+    }
+  }
+
+  /// 角色碰撞体当前是否为传感器。刚体不存在时返回 false。
+  pub fn is_sensor(&self, id: &str) -> bool {
+    let Some(handles) = self.bodies.get(id).copied() else {
+      return false;
+    };
+    self.world
+      .colliders
+      .get(handles.collider)
+      .map(|c| c.is_sensor())
+      .unwrap_or(false)
+  }
+
   /// 物理世界原始句柄访问（调试 / 高级查询）。
   pub fn world(&self) -> &rapier2d::prelude::PhysicsWorld {
     &self.world
@@ -240,6 +285,14 @@ impl BackendHook for PhysicsHook {
   fn set_gravity_scale(&mut self, id: &str, scale: f32) {
     self.physics.set_gravity_scale(id, scale);
   }
+
+  fn remove_body(&mut self, id: &str) -> bool {
+    self.physics.remove_body(id)
+  }
+
+  fn set_sensor(&mut self, id: &str, sensor: bool) {
+    self.physics.set_sensor(id, sensor);
+  }
 }
 
 #[cfg(test)]
@@ -254,6 +307,7 @@ mod tests {
       friction: 0.2,
       restitution: 0.0,
       gravity_scale: 1.0,
+      sensor: false,
     }
   }
 
@@ -292,5 +346,45 @@ mod tests {
     }
     let (_, y1) = physics.position("b").unwrap();
     assert!((y1 - y0).abs() < 1.0, "gravity_scale=0 应基本不下落：y0={y0}, y1={y1}");
+  }
+
+  #[test]
+  fn remove_body_detaches_from_world() {
+    let mut physics = PhysicsWorld::new(1.0);
+    physics.add_body("a", &sample_def(BodyType::Dynamic), 0.0, 100.0, 40.0, 40.0);
+    assert!(physics.has_body("a"));
+    assert!(physics.position("a").is_some());
+
+    assert!(physics.remove_body("a"), "首次移除应返回 true");
+    assert!(!physics.has_body("a"));
+    assert!(physics.position("a").is_none());
+    assert!(!physics.touching("a", "a"));
+    // 重复移除返回 false，不 panic。
+    assert!(!physics.remove_body("a"));
+
+    // 移除后继续步进不应报错。
+    for _ in 0..10 {
+      physics.step(1000.0 / 60.0);
+    }
+  }
+
+  #[test]
+  fn sensor_flag_survives_add_and_runtime_toggle() {
+    let mut def = sample_def(BodyType::Static);
+    def.sensor = true;
+    let mut physics = PhysicsWorld::new(1.0);
+    physics.add_body("trigger", &def, 0.0, 0.0, 60.0, 20.0);
+    assert!(physics.is_sensor("trigger"), "创建时 sensor=true 应标记为传感器");
+
+    physics.set_sensor("trigger", false);
+    assert!(!physics.is_sensor("trigger"), "运行时切换为实体后不应再是传感器");
+
+    physics.set_sensor("trigger", true);
+    assert!(physics.is_sensor("trigger"));
+
+    // 不存在的角色：is_sensor 返回 false，set_sensor 不报错。
+    assert!(!physics.is_sensor("missing"));
+    physics.set_sensor("missing", true);
+    assert!(!physics.is_sensor("missing"));
   }
 }

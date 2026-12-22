@@ -156,4 +156,14 @@ impl CobBoxEngine {
   pub fn set_gravity_scale(&mut self, id: &str, scale: f32) {
     self.runtime.hook_mut().set_gravity_scale(id, scale);
   }
+
+  /// 从物理世界移除角色刚体；返回是否确实移除了已存在的刚体。
+  pub fn remove_body(&mut self, id: &str) -> bool {
+    self.runtime.hook_mut().remove_body(id)
+  }
+
+  /// 切换碰撞体为传感器（true）/ 实体（false）。
+  pub fn set_sensor(&mut self, id: &str, sensor: bool) {
+    self.runtime.hook_mut().set_sensor(id, sensor);
+  }
 }

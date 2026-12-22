@@ -91,6 +91,9 @@ pub struct PhysicsBodyDef {
   /// 重力缩放，0 = 不受重力影响
   #[serde(default = "default_gravity_scale")]
   pub gravity_scale: f32,
+  /// 传感器碰撞体：只检测重叠 / 接触查询，不产生物理接触力与碰撞响应
+  #[serde(default)]
+  pub sensor: bool,
 }
 
 fn default_density() -> f32 {
@@ -115,6 +118,7 @@ impl Default for PhysicsBodyDef {
       friction: default_friction(),
       restitution: default_restitution(),
       gravity_scale: default_gravity_scale(),
+      sensor: false,
     }
   }
 }
