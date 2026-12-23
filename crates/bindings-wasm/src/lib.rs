@@ -166,4 +166,14 @@ impl CobBoxEngine {
   pub fn set_sensor(&mut self, id: &str, sensor: bool) {
     self.runtime.hook_mut().set_sensor(id, sensor);
   }
+
+  /// 切换刚体连续碰撞检测 CCD（true）/ 关闭（false）。
+  pub fn set_ccd(&mut self, id: &str, enabled: bool) {
+    self.runtime.hook_mut().set_ccd(id, enabled);
+  }
+
+  /// 刚体 CCD 是否开启；角色不存在返回 false。
+  pub fn is_ccd(&self, id: &str) -> bool {
+    self.runtime.hook().is_ccd(id)
+  }
 }

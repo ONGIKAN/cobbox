@@ -94,6 +94,9 @@ pub struct PhysicsBodyDef {
   /// 传感器碰撞体：只检测重叠 / 接触查询，不产生物理接触力与碰撞响应
   #[serde(default)]
   pub sensor: bool,
+  /// 连续碰撞检测（CCD）：高速刚体逐扫掠防隧穿，默认关闭
+  #[serde(default)]
+  pub ccd: bool,
 }
 
 fn default_density() -> f32 {
@@ -119,6 +122,7 @@ impl Default for PhysicsBodyDef {
       restitution: default_restitution(),
       gravity_scale: default_gravity_scale(),
       sensor: false,
+      ccd: false,
     }
   }
 }

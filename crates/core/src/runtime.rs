@@ -60,6 +60,12 @@ pub trait BackendHook {
   }
   /// 切换碰撞体为传感器 / 实体（默认空实现）
   fn set_sensor(&mut self, _id: &str, _sensor: bool) {}
+  /// 切换刚体连续碰撞检测 CCD（默认空实现）
+  fn set_ccd(&mut self, _id: &str, _enabled: bool) {}
+  /// 刚体 CCD 是否开启（默认 false）
+  fn is_ccd(&self, _id: &str) -> bool {
+    false
+  }
   /// 两角色是否接触（默认 false）
   fn touching(&self, _a: &str, _b: &str) -> bool {
     false

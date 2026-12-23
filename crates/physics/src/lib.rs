@@ -55,7 +55,9 @@ impl PhysicsWorld {
       BodyType::Kinematic => RigidBodyBuilder::kinematic_position_based(),
       BodyType::Dynamic => RigidBodyBuilder::dynamic(),
     };
-    let builder = builder.translation(Vector::new(px_to_meter(x), px_to_meter(y)));
+    let builder = builder
+      .translation(Vector::new(px_to_meter(x), px_to_meter(y)))
+      .ccd_enabled(def.ccd);
 
     let half_w = px_to_meter(pixel_w.max(1.0)) / 2.0;
     let half_h = px_to_meter(pixel_h.max(1.0)) / 2.0;
@@ -215,6 +217,28 @@ impl PhysicsWorld {
       .unwrap_or(false)
   }
 
+  /// 运行时切换刚体连续碰撞检测（CCD）。
+  pub fn set_ccd(&mut self, id: &str, enabled: bool) {
+    let Some(handles) = self.bodies.get(id).copied() else {
+      return;
+    };
+    if let Some(body) = self.world.bodies.get_mut(handles.body) {
+      body.enable_ccd(enabled);
+    }
+  }
+
+  /// 刚体 CCD 是否开启。刚体不存在时返回 false。
+  pub fn is_ccd(&self, id: &str) -> bool {
+    let Some(handles) = self.bodies.get(id).copied() else {
+      return false;
+    };
+    self.world
+      .bodies
+      .get(handles.body)
+      .map(|b| b.is_ccd_enabled())
+      .unwrap_or(false)
+  }
+
   /// 物理世界原始句柄访问（调试 / 高级查询）。
   pub fn world(&self) -> &rapier2d::prelude::PhysicsWorld {
     &self.world
@@ -293,6 +317,14 @@ impl BackendHook for PhysicsHook {
   fn set_sensor(&mut self, id: &str, sensor: bool) {
     self.physics.set_sensor(id, sensor);
   }
+
+  fn set_ccd(&mut self, id: &str, enabled: bool) {
+    self.physics.set_ccd(id, enabled);
+  }
+
+  fn is_ccd(&self, id: &str) -> bool {
+    self.physics.is_ccd(id)
+  }
 }
 
 #[cfg(test)]
@@ -308,6 +340,7 @@ mod tests {
       restitution: 0.0,
       gravity_scale: 1.0,
       sensor: false,
+      ccd: false,
     }
   }
 
@@ -386,5 +419,25 @@ mod tests {
     assert!(!physics.is_sensor("missing"));
     physics.set_sensor("missing", true);
     assert!(!physics.is_sensor("missing"));
+  }
+
+  #[test]
+  fn ccd_flag_survives_add_and_runtime_toggle() {
+    let mut def = sample_def(BodyType::Dynamic);
+    def.ccd = true;
+    let mut physics = PhysicsWorld::new(1.0);
+    physics.add_body("fast", &def, 0.0, 100.0, 40.0, 40.0);
+    assert!(physics.is_ccd("fast"), "创建时 ccd=true 应开启 CCD");
+
+    physics.set_ccd("fast", false);
+    assert!(!physics.is_ccd("fast"), "运行时关闭后不应再开启 CCD");
+
+    physics.set_ccd("fast", true);
+    assert!(physics.is_ccd("fast"));
+
+    // 不存在的角色：is_ccd 返回 false，set_ccd 不报错。
+    assert!(!physics.is_ccd("missing"));
+    physics.set_ccd("missing", true);
+    assert!(!physics.is_ccd("missing"));
   }
 }
