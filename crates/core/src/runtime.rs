@@ -66,6 +66,12 @@ pub trait BackendHook {
   fn is_ccd(&self, _id: &str) -> bool {
     false
   }
+  /// 设置碰撞层归属与可碰撞过滤位掩码（默认空实现）
+  fn set_collision_groups(&mut self, _id: &str, _memberships: u32, _filter: u32) {}
+  /// 读取碰撞层归属与过滤位掩码；刚体不存在时默认全部层（默认 all）
+  fn collision_groups(&self, _id: &str) -> (u32, u32) {
+    (u32::MAX, u32::MAX)
+  }
   /// 两角色是否接触（默认 false）
   fn touching(&self, _a: &str, _b: &str) -> bool {
     false

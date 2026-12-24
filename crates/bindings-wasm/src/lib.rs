@@ -28,6 +28,13 @@ struct VariableView {
   value: serde_json::Value,
 }
 
+/// 碰撞组对外视图：碰撞层归属与可碰撞过滤位掩码。
+#[derive(Serialize)]
+struct CollisionGroupsView {
+  memberships: u32,
+  filter: u32,
+}
+
 fn parse_body_type(raw: &str) -> Result<BodyType, String> {
   match raw {
     "static" => Ok(BodyType::Static),
@@ -175,5 +182,23 @@ impl CobBoxEngine {
   /// 刚体 CCD 是否开启；角色不存在返回 false。
   pub fn is_ccd(&self, id: &str) -> bool {
     self.runtime.hook().is_ccd(id)
+  }
+
+  /// 设置碰撞层归属与可碰撞过滤位掩码（u32 各 bit 对应一层）。
+  pub fn set_collision_groups(&mut self, id: &str, memberships: u32, filter: u32) {
+    self
+      .runtime
+      .hook_mut()
+      .set_collision_groups(id, memberships, filter);
+  }
+
+  /// 读取碰撞层归属与过滤位掩码；刚体不存在时后端返回默认全部层。
+  pub fn collision_groups_json(&self, id: &str) -> Result<String, String> {
+    let (memberships, filter) = self.runtime.hook().collision_groups(id);
+    let view = CollisionGroupsView {
+      memberships,
+      filter,
+    };
+    serde_json::to_string(&view).map_err(|e| e.to_string())
   }
 }

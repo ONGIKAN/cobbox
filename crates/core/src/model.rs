@@ -97,6 +97,12 @@ pub struct PhysicsBodyDef {
   /// 连续碰撞检测（CCD）：高速刚体逐扫掠防隧穿，默认关闭
   #[serde(default)]
   pub ccd: bool,
+  /// 碰撞层归属位掩码（u32 各 bit 对应一层）；默认全部层
+  #[serde(default = "default_all_groups")]
+  pub collision_memberships: u32,
+  /// 可碰撞层过滤位掩码；默认与全部层碰撞
+  #[serde(default = "default_all_groups")]
+  pub collision_filter: u32,
 }
 
 fn default_density() -> f32 {
@@ -111,6 +117,9 @@ fn default_restitution() -> f32 {
 fn default_gravity_scale() -> f32 {
   1.0
 }
+fn default_all_groups() -> u32 {
+  u32::MAX
+}
 
 impl Default for PhysicsBodyDef {
   fn default() -> Self {
@@ -123,6 +132,8 @@ impl Default for PhysicsBodyDef {
       gravity_scale: default_gravity_scale(),
       sensor: false,
       ccd: false,
+      collision_memberships: u32::MAX,
+      collision_filter: u32::MAX,
     }
   }
 }

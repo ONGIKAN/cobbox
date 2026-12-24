@@ -59,6 +59,11 @@ impl PhysicsWorld {
       .translation(Vector::new(px_to_meter(x), px_to_meter(y)))
       .ccd_enabled(def.ccd);
 
+    let groups = InteractionGroups::new(
+      Group::from(def.collision_memberships),
+      Group::from(def.collision_filter),
+      InteractionTestMode::And,
+    );
     let half_w = px_to_meter(pixel_w.max(1.0)) / 2.0;
     let half_h = px_to_meter(pixel_h.max(1.0)) / 2.0;
     let collider = match def.shape {
@@ -69,7 +74,8 @@ impl PhysicsWorld {
       .density(def.density)
       .friction(def.friction)
       .restitution(def.restitution)
-      .sensor(def.sensor);
+      .sensor(def.sensor)
+      .collision_groups(groups);
 
     let (body, collider) = self.world.insert(builder, collider);
     self.bodies.insert(
@@ -239,6 +245,35 @@ impl PhysicsWorld {
       .unwrap_or(false)
   }
 
+  /// 运行时设置碰撞层归属与可碰撞过滤位掩码。
+  pub fn set_collision_groups(&mut self, id: &str, memberships: u32, filter: u32) {
+    let Some(handles) = self.bodies.get(id).copied() else {
+      return;
+    };
+    let groups = InteractionGroups::new(
+      Group::from(memberships),
+      Group::from(filter),
+      InteractionTestMode::And,
+    );
+    if let Some(collider) = self.world.colliders.get_mut(handles.collider) {
+      collider.set_collision_groups(groups);
+    }
+  }
+
+  /// 读取碰撞层归属与过滤位掩码。刚体不存在时返回 (all, all)。
+  pub fn collision_groups(&self, id: &str) -> (u32, u32) {
+    let Some(handles) = self.bodies.get(id) else {
+      return (u32::MAX, u32::MAX);
+    };
+    match self.world.colliders.get(handles.collider) {
+      Some(collider) => {
+        let g = collider.collision_groups();
+        (g.memberships.bits(), g.filter.bits())
+      }
+      None => (u32::MAX, u32::MAX),
+    }
+  }
+
   /// 物理世界原始句柄访问（调试 / 高级查询）。
   pub fn world(&self) -> &rapier2d::prelude::PhysicsWorld {
     &self.world
@@ -325,6 +360,14 @@ impl BackendHook for PhysicsHook {
   fn is_ccd(&self, id: &str) -> bool {
     self.physics.is_ccd(id)
   }
+
+  fn set_collision_groups(&mut self, id: &str, memberships: u32, filter: u32) {
+    self.physics.set_collision_groups(id, memberships, filter);
+  }
+
+  fn collision_groups(&self, id: &str) -> (u32, u32) {
+    self.physics.collision_groups(id)
+  }
 }
 
 #[cfg(test)]
@@ -341,6 +384,8 @@ mod tests {
       gravity_scale: 1.0,
       sensor: false,
       ccd: false,
+      collision_memberships: u32::MAX,
+      collision_filter: u32::MAX,
     }
   }
 
@@ -439,5 +484,47 @@ mod tests {
     assert!(!physics.is_ccd("missing"));
     physics.set_ccd("missing", true);
     assert!(!physics.is_ccd("missing"));
+  }
+
+  #[test]
+  fn collision_groups_default_is_all_and_runtime_toggle() {
+    let mut physics = PhysicsWorld::new(1.0);
+    physics.add_body("a", &sample_def(BodyType::Dynamic), 0.0, 100.0, 40.0, 40.0);
+
+    // 缺省：归属与过滤都是全部层。
+    assert_eq!(physics.collision_groups("a"), (u32::MAX, u32::MAX));
+
+    // 运行时设置：层 1 归属，只与层 2 碰撞，回读位掩码一致。
+    physics.set_collision_groups("a", 1, 2);
+    assert_eq!(physics.collision_groups("a"), (1, 2));
+
+    // 重新放开为全部层。
+    physics.set_collision_groups("a", u32::MAX, u32::MAX);
+    assert_eq!(physics.collision_groups("a"), (u32::MAX, u32::MAX));
+
+    // 不存在的角色：返回 all，set 不报错。
+    assert_eq!(physics.collision_groups("missing"), (u32::MAX, u32::MAX));
+    physics.set_collision_groups("missing", 1, 1);
+    assert_eq!(physics.collision_groups("missing"), (u32::MAX, u32::MAX));
+  }
+
+  #[test]
+  fn isolated_collision_groups_do_not_contact() {
+    // 层 1 刚体只与层 1 碰撞；层 2 刚体只与层 2 碰撞，两组互不产生接触。
+    let mut a = sample_def(BodyType::Dynamic);
+    a.collision_memberships = 1;
+    a.collision_filter = 1;
+    let mut b = sample_def(BodyType::Dynamic);
+    b.collision_memberships = 2;
+    b.collision_filter = 2;
+
+    let mut physics = PhysicsWorld::new(1.0);
+    // 两刚体初始即重叠在同一位置。
+    physics.add_body("a", &a, 0.0, 0.0, 40.0, 40.0);
+    physics.add_body("b", &b, 0.0, 0.0, 40.0, 40.0);
+    for _ in 0..30 {
+      physics.step(1000.0 / 60.0);
+    }
+    assert!(!physics.touching("a", "b"), "隔离碰撞层不应产生接触");
   }
 }
