@@ -23,10 +23,20 @@ struct BodyHandles {
   collider: ColliderHandle,
 }
 
+/// 关节句柄 + 附着刚体记录（用于刚体移除时同步清理映射）
+#[derive(Clone)]
+struct JointHandles {
+  handle: ImpulseJointHandle,
+  body_a: String,
+  body_b: String,
+}
+
 /// 物理世界：包装 rapier [`PhysicsWorld`]，维护角色 id → 句柄映射。
 pub struct PhysicsWorld {
   world: rapier2d::prelude::PhysicsWorld,
   bodies: HashMap<String, BodyHandles>,
+  joints: HashMap<String, JointHandles>,
+  joint_counter: u64,
 }
 
 impl PhysicsWorld {
@@ -37,6 +47,8 @@ impl PhysicsWorld {
     Self {
       world,
       bodies: HashMap::new(),
+      joints: HashMap::new(),
+      joint_counter: 0,
     }
   }
 
@@ -189,6 +201,8 @@ impl PhysicsWorld {
     let Some(handles) = self.bodies.remove(id) else {
       return false;
     };
+    // 同步清理附着在该刚体上的关节映射（rapier 内部已随刚体移除对应关节）。
+    self.joints.retain(|_, j| j.body_a != id && j.body_b != id);
     self.world.bodies.remove(
       handles.body,
       &mut self.world.islands,
@@ -199,6 +213,51 @@ impl PhysicsWorld {
       true,
     );
     true
+  }
+
+  /// 为两角色创建旋转关节（revolute impulse joint），锚点为各自本地坐标（像素）。
+  /// 两刚体任一不存在则返回 None；成功返回关节 id。
+  pub fn add_revolute_joint(
+    &mut self,
+    body_a: &str,
+    body_b: &str,
+    anchor_a: (f32, f32),
+    anchor_b: (f32, f32),
+  ) -> Option<String> {
+    let (Some(ha), Some(hb)) = (self.bodies.get(body_a).copied(), self.bodies.get(body_b).copied()) else {
+      return None;
+    };
+    let anchor1 = Vector::new(px_to_meter(anchor_a.0), px_to_meter(anchor_a.1));
+    let anchor2 = Vector::new(px_to_meter(anchor_b.0), px_to_meter(anchor_b.1));
+    let mut joint = RevoluteJoint::new();
+    joint.set_local_anchor1(anchor1);
+    joint.set_local_anchor2(anchor2);
+    let handle = self.world.impulse_joints.insert(ha.body, hb.body, joint, true);
+    self.joint_counter += 1;
+    let id = format!("joint-{:04}", self.joint_counter);
+    self.joints.insert(
+      id.clone(),
+      JointHandles {
+        handle,
+        body_a: body_a.to_string(),
+        body_b: body_b.to_string(),
+      },
+    );
+    Some(id)
+  }
+
+  /// 移除指定关节；返回是否确实移除了已存在的关节。
+  pub fn remove_joint(&mut self, id: &str) -> bool {
+    let Some(entry) = self.joints.remove(id) else {
+      return false;
+    };
+    self.world.impulse_joints.remove(entry.handle, true);
+    true
+  }
+
+  /// 关节是否存在。
+  pub fn has_joint(&self, id: &str) -> bool {
+    self.joints.contains_key(id)
   }
 
   /// 运行时切换碰撞体为传感器（true）或实体（false）。
@@ -368,6 +427,24 @@ impl BackendHook for PhysicsHook {
   fn collision_groups(&self, id: &str) -> (u32, u32) {
     self.physics.collision_groups(id)
   }
+
+  fn add_revolute_joint(
+    &mut self,
+    body_a: &str,
+    body_b: &str,
+    anchor_a: (f32, f32),
+    anchor_b: (f32, f32),
+  ) -> Option<String> {
+    self.physics.add_revolute_joint(body_a, body_b, anchor_a, anchor_b)
+  }
+
+  fn remove_joint(&mut self, id: &str) -> bool {
+    self.physics.remove_joint(id)
+  }
+
+  fn has_joint(&self, id: &str) -> bool {
+    self.physics.has_joint(id)
+  }
 }
 
 #[cfg(test)]
@@ -526,5 +603,51 @@ mod tests {
       physics.step(1000.0 / 60.0);
     }
     assert!(!physics.touching("a", "b"), "隔离碰撞层不应产生接触");
+  }
+
+  #[test]
+  fn revolute_joint_add_query_remove() {
+    let mut physics = PhysicsWorld::new(1.0);
+    physics.add_body("a", &sample_def(BodyType::Dynamic), 0.0, 100.0, 40.0, 40.0);
+    physics.add_body("b", &sample_def(BodyType::Dynamic), 0.0, 100.0, 40.0, 40.0);
+
+    // 两刚体存在：创建关节并可回读。
+    let id = physics
+      .add_revolute_joint("a", "b", (0.0, 0.0), (0.0, 0.0))
+      .expect("两刚体存在应能创建旋转关节");
+    assert!(physics.has_joint(&id), "创建后关节应存在");
+
+    // 任一刚体不存在：返回 None，不报错。
+    assert!(physics.add_revolute_joint("a", "missing", (0.0, 0.0), (0.0, 0.0)).is_none());
+    assert!(physics.add_revolute_joint("missing", "b", (0.0, 0.0), (0.0, 0.0)).is_none());
+    assert!(!physics.has_joint("joint-9999"));
+
+    // 移除关节：首次 true，重复移除 false。
+    assert!(physics.remove_joint(&id), "首次移除应返回 true");
+    assert!(!physics.has_joint(&id), "移除后关节不应存在");
+    assert!(!physics.remove_joint(&id), "重复移除应返回 false");
+
+    // 继续步进不 panic。
+    for _ in 0..10 {
+      physics.step(1000.0 / 60.0);
+    }
+  }
+
+  #[test]
+  fn remove_body_clears_attached_joint_mapping() {
+    let mut physics = PhysicsWorld::new(1.0);
+    physics.add_body("a", &sample_def(BodyType::Dynamic), 0.0, 100.0, 40.0, 40.0);
+    physics.add_body("b", &sample_def(BodyType::Dynamic), 0.0, 100.0, 40.0, 40.0);
+
+    let id = physics
+      .add_revolute_joint("a", "b", (0.0, 0.0), (0.0, 0.0))
+      .expect("应能创建旋转关节");
+    assert!(physics.has_joint(&id));
+
+    // 移除刚体 a：附着关节映射一并清理。
+    assert!(physics.remove_body("a"));
+    assert!(!physics.has_joint(&id), "刚体移除后附着关节映射应清理");
+    // 重复移除刚体 a 返回 false。
+    assert!(!physics.remove_body("a"));
   }
 }

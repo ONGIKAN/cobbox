@@ -72,6 +72,24 @@ pub trait BackendHook {
   fn collision_groups(&self, _id: &str) -> (u32, u32) {
     (u32::MAX, u32::MAX)
   }
+  /// 为两角色创建旋转关节（revolute），锚点为各自本地坐标（像素）；返回关节 id，失败返回 None（默认 None）
+  fn add_revolute_joint(
+    &mut self,
+    _body_a: &str,
+    _body_b: &str,
+    _anchor_a: (f32, f32),
+    _anchor_b: (f32, f32),
+  ) -> Option<String> {
+    None
+  }
+  /// 移除指定关节；返回是否确实移除了已存在的关节（默认 false）
+  fn remove_joint(&mut self, _id: &str) -> bool {
+    false
+  }
+  /// 关节是否存在（默认 false）
+  fn has_joint(&self, _id: &str) -> bool {
+    false
+  }
   /// 两角色是否接触（默认 false）
   fn touching(&self, _a: &str, _b: &str) -> bool {
     false
