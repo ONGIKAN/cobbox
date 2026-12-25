@@ -93,6 +93,16 @@ pub trait BackendHook {
   ) -> Option<String> {
     None
   }
+  /// 为两角色创建固定关节（fixed / 焊接），刚性锁定全部相对运动；锚点为各自本地坐标（像素）；返回关节 id，失败返回 None（默认 None）
+  fn add_fixed_joint(
+    &mut self,
+    _body_a: &str,
+    _body_b: &str,
+    _anchor_a: (f32, f32),
+    _anchor_b: (f32, f32),
+  ) -> Option<String> {
+    None
+  }
   /// 移除指定关节；返回是否确实移除了已存在的关节（默认 false）
   fn remove_joint(&mut self, _id: &str) -> bool {
     false

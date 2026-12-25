@@ -290,6 +290,37 @@ impl PhysicsWorld {
     Some(id)
   }
 
+  /// 为两角色创建固定关节（fixed / 焊接），刚性锁定全部相对运动；锚点为各自本地坐标（像素）。
+  /// 两刚体任一不存在则返回 None；成功返回关节 id。
+  pub fn add_fixed_joint(
+    &mut self,
+    body_a: &str,
+    body_b: &str,
+    anchor_a: (f32, f32),
+    anchor_b: (f32, f32),
+  ) -> Option<String> {
+    let (Some(ha), Some(hb)) = (self.bodies.get(body_a).copied(), self.bodies.get(body_b).copied()) else {
+      return None;
+    };
+    let anchor1 = Vector::new(px_to_meter(anchor_a.0), px_to_meter(anchor_a.1));
+    let anchor2 = Vector::new(px_to_meter(anchor_b.0), px_to_meter(anchor_b.1));
+    let mut joint = FixedJoint::new();
+    joint.set_local_anchor1(anchor1);
+    joint.set_local_anchor2(anchor2);
+    let handle = self.world.impulse_joints.insert(ha.body, hb.body, joint, true);
+    self.joint_counter += 1;
+    let id = format!("joint-{:04}", self.joint_counter);
+    self.joints.insert(
+      id.clone(),
+      JointHandles {
+        handle,
+        body_a: body_a.to_string(),
+        body_b: body_b.to_string(),
+      },
+    );
+    Some(id)
+  }
+
   /// 移除指定关节；返回是否确实移除了已存在的关节。
   pub fn remove_joint(&mut self, id: &str) -> bool {
     let Some(entry) = self.joints.remove(id) else {
@@ -491,6 +522,16 @@ impl BackendHook for PhysicsHook {
     axis: (f32, f32),
   ) -> Option<String> {
     self.physics.add_prismatic_joint(body_a, body_b, anchor_a, anchor_b, axis)
+  }
+
+  fn add_fixed_joint(
+    &mut self,
+    body_a: &str,
+    body_b: &str,
+    anchor_a: (f32, f32),
+    anchor_b: (f32, f32),
+  ) -> Option<String> {
+    self.physics.add_fixed_joint(body_a, body_b, anchor_a, anchor_b)
   }
 
   fn remove_joint(&mut self, id: &str) -> bool {
@@ -725,6 +766,34 @@ mod tests {
     assert!(physics
       .add_prismatic_joint("missing", "b", (0.0, 0.0), (0.0, 0.0), (0.0, 0.0))
       .is_none());
+    assert!(!physics.has_joint("joint-9999"));
+
+    // 移除关节：首次 true，重复移除 false。
+    assert!(physics.remove_joint(&id), "首次移除应返回 true");
+    assert!(!physics.has_joint(&id), "移除后关节不应存在");
+    assert!(!physics.remove_joint(&id), "重复移除应返回 false");
+
+    // 继续步进不 panic。
+    for _ in 0..10 {
+      physics.step(1000.0 / 60.0);
+    }
+  }
+
+  #[test]
+  fn fixed_joint_add_query_remove() {
+    let mut physics = PhysicsWorld::new(1.0);
+    physics.add_body("a", &sample_def(BodyType::Dynamic), 0.0, 100.0, 40.0, 40.0);
+    physics.add_body("b", &sample_def(BodyType::Dynamic), 60.0, 100.0, 40.0, 40.0);
+
+    // 两刚体存在：创建固定关节并可回读。
+    let id = physics
+      .add_fixed_joint("a", "b", (0.0, 0.0), (0.0, 0.0))
+      .expect("两刚体存在应能创建固定关节");
+    assert!(physics.has_joint(&id), "创建后关节应存在");
+
+    // 任一刚体不存在：返回 None，不报错。
+    assert!(physics.add_fixed_joint("a", "missing", (0.0, 0.0), (0.0, 0.0)).is_none());
+    assert!(physics.add_fixed_joint("missing", "b", (0.0, 0.0), (0.0, 0.0)).is_none());
     assert!(!physics.has_joint("joint-9999"));
 
     // 移除关节：首次 true，重复移除 false。
