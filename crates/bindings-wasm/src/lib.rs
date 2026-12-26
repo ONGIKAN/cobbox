@@ -262,6 +262,27 @@ impl CobBoxEngine {
     )
   }
 
+  /// 为两角色创建绳索关节（缆绳）；锚点为各自本地坐标（像素），`max_dist` 为最大绳索长度（像素）。返回关节 id，失败返回 None。
+  #[allow(clippy::too_many_arguments)]
+  pub fn add_rope_joint(
+    &mut self,
+    body_a: &str,
+    body_b: &str,
+    anchor_a_x: f32,
+    anchor_a_y: f32,
+    anchor_b_x: f32,
+    anchor_b_y: f32,
+    max_dist: f32,
+  ) -> Option<String> {
+    self.runtime.hook_mut().add_rope_joint(
+      body_a,
+      body_b,
+      (anchor_a_x, anchor_a_y),
+      (anchor_b_x, anchor_b_y),
+      max_dist,
+    )
+  }
+
   /// 移除指定关节；返回是否确实移除了已存在的关节。
   pub fn remove_joint(&mut self, id: &str) -> bool {
     self.runtime.hook_mut().remove_joint(id)
