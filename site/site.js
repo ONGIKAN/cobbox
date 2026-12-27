@@ -71,3 +71,114 @@ document.getElementById('lang-toggle')?.addEventListener('click', () => {
   localStorage.setItem(STORAGE_KEY, current);
   apply(current);
 });
+
+/* ==========================================================================
+   轻量动效：入场编排 + 光斑跟随 + 轻量视差
+   - 尊重 prefers-reduced-motion；关闭时不启用隐藏初始态
+   - 不依赖任何动画框架；IO 不支持时直接全部可见
+   ========================================================================== */
+
+const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+const setupMotion = () => {
+  if (prefersReducedMotion.matches) return;
+
+  document.documentElement.classList.add('js-motion');
+
+  // 1) 入场编排：按分组错落淡入上浮
+  const revealSelectors = [
+    '.section-head',
+    '.card',
+    '.product',
+    '.shot',
+    '.download-card',
+    '.roadmap li',
+    '.release',
+    '.phone-note',
+  ];
+  const targets = document.querySelectorAll(revealSelectors.join(', '));
+  targets.forEach((el) => el.classList.add('reveal'));
+
+  const reveal = (el, delay) => {
+    el.style.transitionDelay = `${delay}ms`;
+    el.classList.add('in');
+  };
+
+  if (!('IntersectionObserver' in window)) {
+    targets.forEach((el) => el.classList.add('in'));
+    return;
+  }
+
+  const groups = new Map();
+  targets.forEach((el) => {
+    const parent = el.parentElement;
+    if (!groups.has(parent)) groups.set(parent, []);
+    groups.get(parent).push(el);
+  });
+
+  const observer = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        const el = entry.target;
+        const siblings = groups.get(el.parentElement) ?? [el];
+        const delay = Math.min(siblings.indexOf(el) * 70, 280);
+        reveal(el, delay);
+        observer.unobserve(el);
+      });
+    },
+    { threshold: 0.12, rootMargin: '0px 0px -8% 0px' },
+  );
+
+  targets.forEach((el) => observer.observe(el));
+
+  // 2) Hero 光斑随指针轻微漂移（仅粗指针设备，rAF 节流）
+  const hero = document.querySelector('.hero');
+  const blobs = document.querySelectorAll('.hero-bg .blob');
+  if (hero && blobs.length && window.matchMedia('(pointer: fine)').matches) {
+    let raf = 0;
+    const onPointer = (event) => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const rect = hero.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const dx = (event.clientX - cx) / rect.width;
+        const dy = (event.clientY - cy) / rect.height;
+        blobs.forEach((blob, i) => {
+          const depth = (i + 1) * 14;
+          blob.style.transform = `translate3d(${(dx * depth).toFixed(1)}px, ${(dy * depth).toFixed(1)}px, 0)`;
+        });
+      });
+    };
+    hero.addEventListener('pointermove', onPointer, { passive: true });
+  }
+
+  // 3) Hero 截图随滚动轻微视差（幅度很小，避免晕动）
+  const heroShot = document.querySelector('.hero-shot');
+  if (heroShot) {
+    let scrollRaf = 0;
+    const onScroll = () => {
+      if (scrollRaf) return;
+      scrollRaf = requestAnimationFrame(() => {
+        scrollRaf = 0;
+        const y = window.scrollY;
+        if (y < window.innerHeight) {
+          heroShot.style.transform = `translateY(${(y * 0.06).toFixed(1)}px)`;
+        }
+      });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+  }
+};
+
+setupMotion();
+
+// 系统动效偏好运行中变化时，移除隐藏态避免内容卡在不可见状态
+prefersReducedMotion.addEventListener?.('change', (event) => {
+  if (event.matches) {
+    document.documentElement.classList.remove('js-motion');
+    document.querySelectorAll('.reveal').forEach((el) => el.classList.add('in'));
+  }
+});
