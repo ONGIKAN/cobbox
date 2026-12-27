@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>CobBox · 轻量 2D 积木游戏创作平台</title>
+    <title>CobBox 2 · Rust WASM 2D 游戏引擎（开发中）</title>
     <meta
       name="description"
-      content="CobBox 是一个轻量的 2D 积木游戏创作平台：拖积木拼逻辑，一键在浏览器里试玩。桌面、平板、手机都能用，支持深浅主题与中英双语。"
+      content="CobBox 2 是以 Rust 编译 WASM 为后端的下一代 2D 游戏引擎：网页端优先，核心逻辑与 rapier2d 物理跑在 WASM 模块里；新一代代码编辑器与现成游戏功能模块规划中。CobBox 1 是当前稳定的积木游戏创作平台。"
     />
     <link rel="icon" href="./assets/favicon.ico" sizes="any" />
     <link rel="icon" type="image/svg+xml" href="./assets/logo.svg" />
@@ -28,10 +28,10 @@
       <a class="brand" href="./">
         <img class="brand-logo" src="./assets/logo.svg" alt="" />
         <span class="brand-name">CobBox</span>
-        <span class="brand-ver" title="当前稳定版">v0.17.1</span>
+        <span class="brand-ver" title="CobBox 2 开发中">2 · 0.2.0-dev</span>
       </a>
       <nav class="site-nav">
-        <a href="#products"><span class="zh">CobBox 2</span><span class="en">CobBox 2</span></a>
+        <a href="#products"><span class="zh">产品线</span><span class="en">Products</span></a>
         <a href="#features"><span class="zh">功能</span><span class="en">Features</span></a>
         <a href="#gallery"><span class="zh">截图</span><span class="en">Screens</span></a>
         <a href="#roadmap"><span class="zh">路线图</span><span class="en">Roadmap</span></a>
@@ -47,50 +47,45 @@
     <main>
       <section class="hero">
         <div class="hero-copy">
-          <p class="eyebrow"><span class="dot"></span><span class="zh">P0 · M0 可运行原型</span><span class="en">P0 · working M0 prototype</span></p>
+          <p class="eyebrow"><span class="dot"></span><span class="zh">下一代核心引擎 · 开发中</span><span class="en">Next-gen core engine · in development</span></p>
           <h1>
-            <span class="zh">用积木拼出<br />你的 2D 小游戏</span>
-            <span class="en">Build your own<br />2D games with blocks</span>
+            <span class="zh">Rust 编译 WASM，<br />浏览器里跑的 2D 引擎</span>
+            <span class="en">A Rust WASM 2D engine,<br />running in the browser</span>
           </h1>
           <p class="lede">
-            <span class="zh">轻量、跨端的积木游戏创作平台。拖积木 → 编译成运行时指令 → 立刻在浏览器里试玩。桌面、平板、手机都能用。</span>
-            <span class="en">A lightweight, cross-device block-based game maker. Snap blocks, compile to runtime instructions, play right in the browser — on desktop, tablet and phone.</span>
+            <span class="zh">CobBox 2 用 Rust 重写引擎核心，编译为 WASM 后端模块：核心逻辑与 rapier2d 物理跑在浏览器里，前端延续网页端架构、Phaser 负责绘制。新一代代码编辑器与现成游戏功能模块正在规划中。</span>
+            <span class="en">CobBox 2 rewrites the engine core in Rust, compiled to a WASM backend module: core logic and rapier2d physics run in the browser, with a web-first frontend rendered by Phaser. A new code editor and ready-made game modules are on the roadmap.</span>
           </p>
           <div class="hero-actions">
-            <a class="btn btn-primary" href="./demo/">
-              <span class="zh">在线体验</span><span class="en">Try the demo</span>
+            <a class="btn btn-primary" href="https://github.com/ONGIKAN/cobbox/tree/v2/box2d" target="_blank" rel="noreferrer">
+              <span class="zh">查看源码（v2/box2d）</span><span class="en">Source on v2/box2d</span>
               <span class="arrow">→</span>
             </a>
-            <a class="btn" href="./demo-beta/">
-              <span class="zh">测试版演示</span><span class="en">Beta demo</span>
+            <a class="btn" href="#roadmap">
+              <span class="zh">查看路线图</span><span class="en">Roadmap</span>
             </a>
-            <a class="btn btn-ghost" href="#download">
-              <span class="zh">下载安装包</span><span class="en">Download apps</span>
-            </a>
-            <a class="btn btn-ghost" href="https://github.com/ONGIKAN/cobbox" target="_blank" rel="noreferrer">
-              <span class="zh">查看源码</span><span class="en">View source</span>
+            <a class="btn btn-ghost" href="#products">
+              <span class="zh">了解 CobBox 1 稳定版</span><span class="en">CobBox 1 stable</span>
             </a>
           </div>
           <ul class="hero-meta">
-            <li>57 <span class="zh">种积木</span><span class="en">blocks</span></li>
-            <li>Blockly + Phaser 4</li>
-            <li><span class="zh">中英双语</span><span class="en">Bilingual UI</span></li>
-            <li><span class="zh">深浅主题</span><span class="en">Dark / light</span></li>
-            <li><span class="zh">.gproj 工程文件</span><span class="en">.gproj projects</span></li>
-            <li><span class="zh">单文件 HTML5 导出</span><span class="en">Single-file export</span></li>
+            <li>Rust</li>
+            <li>WASM</li>
+            <li>rapier2d</li>
+            <li><span class="zh">网页端优先</span><span class="en">Web-first</span></li>
+            <li><span class="zh">代码编辑器（规划）</span><span class="en">Code editor (planned)</span></li>
+            <li><span class="zh">功能模块库（规划）</span><span class="en">Module library (planned)</span></li>
           </ul>
           <p class="lede" style="margin-top: 14px; font-size: 13px">
-            <span class="zh">在线演示分两个通道：<a href="./demo/">最新稳定版</a>与<a href="./demo-beta/">测试版</a>（常规小更新先上测试版，只有在线体验，不打包桌面版与安卓版）。</span>
-            <span class="en">Two live channels: <a href="./demo/">latest stable</a> and the <a href="./demo-beta/">beta demo</a> — small updates land in beta first; beta is web-only (no desktop or Android builds).</span>
+            <span class="zh">CobBox 2 尚在开发中，暂无在线演示与安装包；下方产品区另列当前可直接使用的 CobBox 1 稳定版。</span>
+            <span class="en">CobBox 2 is under active development — no live demo or builds yet. The currently usable CobBox 1 stable release is listed in the products section below.</span>
           </p>
         </div>
         <figure class="hero-shot">
-          <a href="./demo/" title="打开在线演示">
-            <img src="./assets/world-canvas.png" alt="CobBox 编辑器无限画布与摄像机框（深色主题）" width="1440" height="900" />
-          </a>
+          <img src="./assets/world-canvas.png" alt="CobBox 引擎舞台与编辑画布" width="1440" height="900" />
           <figcaption>
-            <span class="zh">编辑器 · 无限画布 · 摄像机框内是运行时的游戏画面</span>
-            <span class="en">Editor · infinite canvas · the camera frame is what players see</span>
+            <span class="zh">引擎舞台 · 编辑画布与摄像机框（当前素材来自 CobBox 1）</span>
+            <span class="en">Engine stage · editor canvas and camera frame (current assets from CobBox 1)</span>
           </figcaption>
         </figure>
       </section>
@@ -100,12 +95,38 @@
           <p class="eyebrow"><span class="dot"></span>Products</p>
           <h2><span class="zh">两条产品线</span><span class="en">Two product lines</span></h2>
           <p class="section-sub">
-            <span class="zh">CobBox 1 是当前稳定的积木游戏平台；CobBox 2 是用 Rust 重写核心的下一代引擎，正在开发中。</span>
-            <span class="en">CobBox 1 is the current stable block game maker; CobBox 2 is the next-generation engine with a Rust core, in active development.</span>
+            <span class="zh">CobBox 2 是用 Rust 重写核心的下一代引擎（开发中）；CobBox 1 是当前稳定可用的积木游戏平台。</span>
+            <span class="en">CobBox 2 is the next-generation engine with a Rust core (in development); CobBox 1 is the currently stable block game maker.</span>
           </p>
         </div>
 
         <div class="products">
+          <article class="product product-next">
+            <div class="product-top">
+              <span class="product-badge is-dev"><span class="zh">下一代核心 · 开发中</span><span class="en">Next-gen core · in dev</span></span>
+              <span class="product-ver">0.2.0-dev</span>
+            </div>
+            <h3 class="product-name">CobBox 2</h3>
+            <p class="product-tagline">
+              <span class="zh">Rust 编译为 WASM 后端模块：核心逻辑与 rapier2d 物理跑在浏览器里，前端延续网页端架构、Phaser 负责绘制。新编辑器不再走积木，改为代码编辑，常见游戏功能封装成可直接调用的现成模块。</span>
+              <span class="en">Rust compiled to a WASM backend module: core logic and rapier2d physics run in the browser, with a web-first frontend rendered by Phaser. The new editor drops blocks in favor of code, with common game features packaged as ready-to-call modules.</span>
+            </p>
+            <ul class="chips">
+              <li>Rust</li>
+              <li>WASM</li>
+              <li>rapier2d</li>
+              <li><span class="zh">代码编辑器（规划）</span><span class="en">Code editor (planned)</span></li>
+              <li><span class="zh">功能模块库（规划）</span><span class="en">Module library (planned)</span></li>
+            </ul>
+            <p class="product-status">
+              <span class="zh">核心骨架与第一批 IR 解释器已落地；在线演示与安装包尚未发布，暂不提供下载与试玩入口。代码编辑器与模块库为规划方向。</span>
+              <span class="en">The core skeleton and the first IR interpreter are in place; live demo and builds are not released yet, so no download or play entry is offered. The code editor and module library are planned.</span>
+            </p>
+            <div class="product-actions">
+              <a class="btn" href="https://github.com/ONGIKAN/cobbox/tree/v2/box2d" target="_blank" rel="noreferrer"><span class="zh">查看源码（v2/box2d）</span><span class="en">Source on v2/box2d</span> <span class="arrow">→</span></a>
+            </div>
+          </article>
+
           <article class="product">
             <div class="product-top">
               <span class="product-badge is-stable"><span class="zh">稳定版</span><span class="en">Stable</span></span>
@@ -128,31 +149,6 @@
               <a class="btn btn-ghost" href="#download"><span class="zh">下载安装包</span><span class="en">Download</span></a>
             </div>
           </article>
-
-          <article class="product product-next">
-            <div class="product-top">
-              <span class="product-badge is-dev"><span class="zh">开发中</span><span class="en">In development</span></span>
-              <span class="product-ver">0.2.0-dev</span>
-            </div>
-            <h3 class="product-name">CobBox 2</h3>
-            <p class="product-tagline">
-              <span class="zh">用 Rust 重写引擎核心，混合双后端：同一套核心既可编 WASM 也可编原生；2D 物理基于 rapier2d，渲染后端 wgpu 预留，面向 Web 与原生双端演进。</span>
-              <span class="en">The engine core rewritten in Rust with a hybrid dual backend: one core compiles to both WASM and native. 2D physics on rapier2d, wgpu renderer reserved, evolving for Web and native.</span>
-            </p>
-            <ul class="chips">
-              <li>Rust</li>
-              <li>rapier2d</li>
-              <li>wgpu（预留）</li>
-              <li>WASM + 原生</li>
-            </ul>
-            <p class="product-status">
-              <span class="zh">核心骨架与第一批 IR 解释器已落地；在线演示与安装包尚未发布，暂不提供下载与试玩入口。</span>
-              <span class="en">The core skeleton and the first IR interpreter are in place; live demo and builds are not released yet, so no download or play entry is offered.</span>
-            </p>
-            <div class="product-actions">
-              <a class="btn" href="https://github.com/ONGIKAN/cobbox/tree/v2/box2d" target="_blank" rel="noreferrer"><span class="zh">查看源码（v2/box2d）</span><span class="en">Source on v2/box2d</span> <span class="arrow">→</span></a>
-            </div>
-          </article>
         </div>
       </section>
 
@@ -161,8 +157,8 @@
           <p class="eyebrow">Features</p>
           <h2><span class="zh">为“做出来”而设计</span><span class="en">Designed to ship something playable</span></h2>
           <p class="section-sub">
-            <span class="zh">从第一块积木到能玩的作品，尽量少的概念、尽快的反馈。</span>
-            <span class="en">Few concepts, fast feedback — from the first block to a playable game.</span>
+            <span class="zh">前六项为 CobBox 1 现有能力；后两项是 CobBox 2 规划方向：代码编辑器与现成游戏功能模块库。</span>
+            <span class="en">The first six are CobBox 1 capabilities; the last two are planned CobBox 2 directions: a code editor and a ready-made game module library.</span>
           </p>
         </div>
         <div class="cards">
@@ -212,6 +208,22 @@
             <p>
               <span class="zh">无需登录，编辑内容自动保存到浏览器；账号、云端与社区分享在路线图中，当前不依赖任何后端。</span>
               <span class="en">No sign-in. Work is autosaved in the browser. Accounts, cloud and community sharing are on the roadmap; today there is no backend.</span>
+            </p>
+          </article>
+          <article class="card">
+            <p class="card-no">07</p>
+            <h3><span class="zh">代码编辑器（规划）</span><span class="en">Code editor (planned)</span></h3>
+            <p>
+              <span class="zh">CobBox 2 新编辑器不再使用积木，改为直接写代码：前端 TS/JS 调用 Rust 编译出的 WASM 后端模块，逻辑可读、可版本管理、便于扩展。</span>
+              <span class="en">The CobBox 2 editor drops blocks in favor of code: frontend TS/JS calls the Rust-compiled WASM backend module, keeping logic readable, versionable and extensible.</span>
+            </p>
+          </article>
+          <article class="card">
+            <p class="card-no">08</p>
+            <h3><span class="zh">现成游戏功能模块（规划）</span><span class="en">Ready game modules (planned)</span></h3>
+            <p>
+              <span class="zh">运动、碰撞、输入、音效、角色控制、场景生成等常见游戏功能封装成现成模块，在代码里直接调用拼装，不必从零写引擎底层。</span>
+              <span class="en">Common features — movement, collision, input, audio, sprite control, level generation — are packaged as ready modules to call and compose in code, instead of writing engine internals from scratch.</span>
             </p>
           </article>
         </div>
@@ -326,11 +338,31 @@
           <p class="eyebrow">Roadmap</p>
           <h2><span class="zh">现在到哪了</span><span class="en">Where it stands</span></h2>
           <p class="section-sub">
-            <span class="zh">积木编辑 → 编译 → 运行 → 保存工程 → 素材与角色管理 → 模板与新建工程 → 工程管理页 → 单文件导出 → 导出 Windows 游戏 EXE → 桌面安装包 / 安卓 APK 全部打通，稳定版 v1.0 收尾中。</span>
-            <span class="en">Edit → compile → run → save → asset editing → templates → project hub → single-file export → Windows game EXE export → desktop installer / Android APK all work; v1.0 polish is underway.</span>
+            <span class="zh">CobBox 1：积木编辑 → 编译 → 运行 → 保存工程 → 素材与角色管理 → 模板与新建工程 → 工程管理页 → 单文件导出 → 导出 Windows 游戏 EXE → 桌面安装包 / 安卓 APK 全部打通。CobBox 2：Rust WASM 核心与物理已起步，代码编辑器与现成功能模块库为下一步规划。</span>
+            <span class="en">CobBox 1: edit → compile → run → save → assets → templates → project hub → HTML5 export → Windows EXE → desktop installer / Android APK all work. CobBox 2: Rust WASM core and physics are underway; a code editor and ready module library are next on the roadmap.</span>
           </p>
         </div>
         <ol class="roadmap">
+          <li>
+            <span class="state"><span class="zh">规划中 · CobBox 2</span><span class="en">Planned · CobBox 2</span></span>
+            <div>
+              <h3><span class="zh">Rust WASM 后端核心</span><span class="en">Rust WASM backend core</span></h3>
+              <p>
+                <span class="zh">工程模型、IR 解释器、60Hz 固定帧调度与 rapier2d 物理编译为 WASM 模块，经桥接层交给网页端调用；渲染由网页端 Phaser 承担。</span>
+                <span class="en">Project model, IR interpreter, 60 Hz fixed-step scheduler and rapier2d physics compiled to a WASM module, bridged to the web frontend; rendering stays on Phaser.</span>
+              </p>
+            </div>
+          </li>
+          <li>
+            <span class="state"><span class="zh">规划中 · CobBox 2</span><span class="en">Planned · CobBox 2</span></span>
+            <div>
+              <h3><span class="zh">代码编辑器 + 功能模块库</span><span class="en">Code editor + module library</span></h3>
+              <p>
+                <span class="zh">不再使用积木，改为代码编辑；运动、碰撞、输入、音效、角色控制、场景生成等常见游戏功能封装成现成模块，代码里直接调用拼装。</span>
+                <span class="en">Blocks are replaced by code editing; movement, collision, input, audio, sprite control and level generation ship as ready modules to call and compose in code.</span>
+              </p>
+            </div>
+          </li>
           <li class="is-done">
             <span class="state"><span class="zh">已完成</span><span class="en">Shipped</span></span>
             <div>
@@ -462,7 +494,7 @@ npm run dev   # http://127.0.0.1:5183</code></pre>
           </div>
         </div>
         <div class="start-side">
-          <h3><span class="zh">技术栈</span><span class="en">Stack</span></h3>
+          <h3><span class="zh">技术栈 · CobBox 1 前端</span><span class="en">Stack · CobBox 1 frontend</span></h3>
           <ul class="chips">
             <li>TypeScript</li>
             <li>React</li>
@@ -473,6 +505,13 @@ npm run dev   # http://127.0.0.1:5183</code></pre>
             <li>zod</li>
             <li>i18next</li>
             <li>Playwright</li>
+          </ul>
+          <h3><span class="zh">技术栈 · CobBox 2 WASM 后端</span><span class="en">Stack · CobBox 2 WASM backend</span></h3>
+          <ul class="chips">
+            <li>Rust</li>
+            <li>WASM</li>
+            <li>rapier2d</li>
+            <li>wasm-bindgen</li>
           </ul>
           <h3><span class="zh">设计约束</span><span class="en">Design rules</span></h3>
           <ul class="rules">
@@ -725,7 +764,7 @@ npm run dev   # http://127.0.0.1:5183</code></pre>
         <img class="brand-logo" src="./assets/logo.svg" alt="" />
         <div>
           <strong>CobBox</strong>
-          <p><span class="zh">轻量 2D 积木游戏创作平台 · v0.17.1</span><span class="en">A lightweight 2D block game maker · v0.17.1</span></p>
+          <p><span class="zh">Rust WASM 2D 游戏引擎 · CobBox 2 开发中；现有稳定版 CobBox 1</span><span class="en">Rust WASM 2D game engine · CobBox 2 in dev; stable CobBox 1 available</span></p>
         </div>
       </div>
       <nav class="foot-links">
@@ -742,8 +781,8 @@ npm run dev   # http://127.0.0.1:5183</code></pre>
         <span class="en">Community: <a href="mqqapi://card/show_pslcard?src_type=internal&version=1&uin=424124959&card_type=group&source=qrcode">QQ group <b>424124959</b></a> · Douyin group <b>888985597118</b></span>
       </p>
       <p class="foot-note">
-        <span class="zh">Apache License 2.0 · 用积木拼出你的第一款游戏</span>
-        <span class="en">Apache License 2.0 · Build your first game with blocks</span>
+        <span class="zh">Apache License 2.0 · 网页端优先的 2D 游戏引擎</span>
+        <span class="en">Apache License 2.0 · A web-first 2D game engine</span>
       </p>
     </footer>
 
