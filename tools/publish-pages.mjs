@@ -1,16 +1,20 @@
 // 组装 GitHub Pages 产物（官网 + 在线演示），并可选推送到 gh-pages。
 //
 // 用法：
-//   node tools/publish-pages.mjs                       # 构建两个通道，便于本地验证
-//   node tools/publish-pages.mjs --channel beta        # 只重建 beta 通道（稳定版 demo 保持现状）
-//   node tools/publish-pages.mjs --channel stable      # 只重建稳定版通道（beta 保持现状）
+//   node tools/publish-pages.mjs                       # 构建全部通道，便于本地验证
+//   node tools/publish-pages.mjs --channel beta        # 只重建 beta 通道（稳定版 / demo2 保持现状）
+//   node tools/publish-pages.mjs --channel stable      # 只重建稳定版通道（beta / demo2 保持现状）
+//   node tools/publish-pages.mjs --channel demo2       # 只重建 CobBox2 预览（demo/、demo-beta 保持现状）
 //   GH_TOKEN=... node tools/publish-pages.mjs --push
 //
 // 通道约定：常规小版本先进 beta（/demo-beta/，标记「实验版」），验证后再发 stable（/demo/，标记「稳定版」）。
+// /demo2/ 为 CobBox 2（0.2.0-dev）早期骨架预览，与 CobBox 1 通道并列，互不覆盖。
 //
 // 产物结构：
 //   pages-dist/index.html     官网（site/index.html）
-//   pages-dist/demo/...       编辑器演示（apps/editor/dist）
+//   pages-dist/demo/...       CobBox 1 编辑器演示（apps/editor/dist）
+//   pages-dist/demo-beta/...  CobBox 1 测试版演示（apps/editor/dist）
+//   pages-dist/demo2/...      CobBox 2 早期骨架预览（apps/editor2/dist）
 import { cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { execFileSync, execSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
@@ -24,18 +28,22 @@ const root = resolve('.');
 const staging = resolve('pages-dist');
 const backupDemo = resolve('.pages-demo-backup');
 const backupBeta = resolve('.pages-demo-beta-backup');
+const backupDemo2 = resolve('.pages-demo2-backup');
 const site = resolve('site');
 const dist = resolve('apps/editor/dist');
+const editor2Dist = resolve('apps/editor2/dist');
 
 const channelIndex = process.argv.indexOf('--channel');
 const channel = channelIndex === -1 ? 'both' : (process.argv[channelIndex + 1] ?? 'both');
-if (!['both', 'stable', 'beta', 'site'].includes(channel)) {
-  throw new Error(`--channel must be one of both | stable | beta | site (got "${channel}")`);
+if (!['both', 'stable', 'beta', 'site', 'demo2'].includes(channel)) {
+  throw new Error(`--channel must be one of both | stable | beta | site | demo2 (got "${channel}")`);
 }
 const buildsStable = channel === 'both' || channel === 'stable';
 const buildsBeta = channel === 'both' || channel === 'beta';
+const buildsDemo2 = channel === 'both' || channel === 'demo2';
 const keepStable = !buildsStable && existsSync(join(staging, 'demo'));
 const keepBeta = !buildsBeta && existsSync(join(staging, 'demo-beta'));
+const keepDemo2 = !buildsDemo2 && existsSync(join(staging, 'demo2'));
 
 const sanitize = (text) => String(text).replace(/x-access-token:[^@]+@/g, 'x-access-token:***@');
 
@@ -65,6 +73,11 @@ if (keepBeta) {
   console.log('== keep previous beta demo ==');
   rmSync(backupBeta, { recursive: true, force: true });
   renameSync(join(staging, 'demo-beta'), backupBeta);
+}
+if (keepDemo2) {
+  console.log('== keep previous demo2 preview ==');
+  rmSync(backupDemo2, { recursive: true, force: true });
+  renameSync(join(staging, 'demo2'), backupDemo2);
 }
 
 if (buildsStable) {
@@ -113,6 +126,22 @@ if (buildsBeta) {
 }
 if (existsSync(join(staging, 'demo-beta'))) {
   writeFileSync(join(staging, 'demo-beta', '.nojekyll'), '');
+}
+
+if (buildsDemo2) {
+  console.log('== build CobBox2 WASM glue + editor2 preview ==');
+  execSync('npm run build:wasm', { stdio: 'inherit', cwd: root });
+  execSync('npm --workspace @cobbox/editor2 run build', { stdio: 'inherit', cwd: root });
+  if (!existsSync(editor2Dist)) {
+    throw new Error(`missing build output: ${editor2Dist}`);
+  }
+  cpSync(editor2Dist, join(staging, 'demo2'), { recursive: true });
+} else if (existsSync(backupDemo2)) {
+  cpSync(backupDemo2, join(staging, 'demo2'), { recursive: true });
+  rmSync(backupDemo2, { recursive: true, force: true });
+}
+if (existsSync(join(staging, 'demo2'))) {
+  writeFileSync(join(staging, 'demo2', '.nojekyll'), '');
 }
 
 const walk = (dir) => {

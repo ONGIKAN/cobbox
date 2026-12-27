@@ -39,6 +39,7 @@
         <a href="#download"><span class="zh">下载</span><span class="en">Download</span></a>
         <a href="./demo/"><span class="zh">在线演示</span><span class="en">Live demo</span></a>
         <a href="./demo-beta/"><span class="zh">测试版</span><span class="en">Beta demo</span></a>
+        <a href="./demo2/"><span class="zh">CobBox2 预览</span><span class="en">CobBox2 preview</span></a>
         <a href="https://github.com/ONGIKAN/cobbox" target="_blank" rel="noreferrer">GitHub</a>
       </nav>
       <button class="lang-btn" id="lang-toggle" type="button" aria-label="切换语言 / Switch language">EN</button>
@@ -53,8 +54,8 @@
             <span class="en">A Rust WASM 2D engine,<br />running in the browser</span>
           </h1>
           <p class="lede">
-            <span class="zh">CobBox 2 用 Rust 重写引擎核心，编译为 WASM 后端模块：核心逻辑与 rapier2d 物理跑在浏览器里，前端延续网页端架构、Phaser 负责绘制。新一代代码编辑器与现成游戏功能模块正在规划中。</span>
-            <span class="en">CobBox 2 rewrites the engine core in Rust, compiled to a WASM backend module: core logic and rapier2d physics run in the browser, with a web-first frontend rendered by Phaser. A new code editor and ready-made game modules are on the roadmap.</span>
+            <span class="zh">CobBox 2 用 Rust 重写引擎核心，编译为 WASM 后端模块：核心逻辑与 rapier2d 物理跑在浏览器里，前端延续网页端架构、Phaser 负责绘制。代码编辑器骨架与第一批功能模块已起步，其余模块仍在规划中。</span>
+            <span class="en">CobBox 2 rewrites the engine core in Rust, compiled to a WASM backend module: core logic and rapier2d physics run in the browser, with a web-first frontend rendered by Phaser. A CodeMirror editor skeleton and the first modules are underway; the rest of the module library is on the roadmap.</span>
           </p>
           <div class="hero-actions">
             <a class="btn btn-primary" href="https://github.com/ONGIKAN/cobbox/tree/v2/box2d" target="_blank" rel="noreferrer">
@@ -73,12 +74,12 @@
             <li>WASM</li>
             <li>rapier2d</li>
             <li><span class="zh">网页端优先</span><span class="en">Web-first</span></li>
-            <li><span class="zh">代码编辑器（规划）</span><span class="en">Code editor (planned)</span></li>
+            <li><span class="zh">代码编辑器（骨架）</span><span class="en">Code editor (skeleton)</span></li>
             <li><span class="zh">功能模块库（规划）</span><span class="en">Module library (planned)</span></li>
           </ul>
           <p class="lede" style="margin-top: 14px; font-size: 13px">
-            <span class="zh">CobBox 2 尚在开发中，暂无在线演示与安装包；下方产品区另列当前可直接使用的 CobBox 1 稳定版。</span>
-            <span class="en">CobBox 2 is under active development — no live demo or builds yet. The currently usable CobBox 1 stable release is listed in the products section below.</span>
+            <span class="zh">CobBox 2 已放出早期骨架在线预览（方向键 / WASD 移动、碰币计分的最小示例）；仍在开发中，功能不完整，暂无安装包。下方产品区另列当前可直接使用的 CobBox 1 稳定版。</span>
+            <span class="en">An early skeleton preview of CobBox 2 is live (a minimal demo: arrow / WASD movement and coin scoring). It is still under active development and incomplete, with no builds yet. The currently usable CobBox 1 stable release is listed in the products section below.</span>
           </p>
         </div>
         <figure class="hero-shot">
@@ -115,14 +116,15 @@
               <li>Rust</li>
               <li>WASM</li>
               <li>rapier2d</li>
-              <li><span class="zh">代码编辑器（规划）</span><span class="en">Code editor (planned)</span></li>
+              <li><span class="zh">CodeMirror 6 编辑器骨架</span><span class="en">CodeMirror 6 editor skeleton</span></li>
               <li><span class="zh">功能模块库（规划）</span><span class="en">Module library (planned)</span></li>
             </ul>
             <p class="product-status">
-              <span class="zh">核心骨架与第一批 IR 解释器已落地；在线演示与安装包尚未发布，暂不提供下载与试玩入口。代码编辑器与模块库为规划方向。</span>
-              <span class="en">The core skeleton and the first IR interpreter are in place; live demo and builds are not released yet, so no download or play entry is offered. The code editor and module library are planned.</span>
+              <span class="zh">核心骨架、IR 解释器与 WASM 物理后端已落地；已放出早期骨架在线预览，仅含最小示例，功能不完整，暂不提供安装包。编辑器与模块库仍在持续完善。</span>
+              <span class="en">The core skeleton, IR interpreter and WASM physics backend are in place; an early skeleton preview is live with only a minimal demo — incomplete, and no builds yet. The editor and module library are still being built out.</span>
             </p>
             <div class="product-actions">
+              <a class="btn btn-primary" href="./demo2/"><span class="zh">在线试用（骨架预览）</span><span class="en">Try preview</span> <span class="arrow">→</span></a>
               <a class="btn" href="https://github.com/ONGIKAN/cobbox/tree/v2/box2d" target="_blank" rel="noreferrer"><span class="zh">查看源码（v2/box2d）</span><span class="en">Source on v2/box2d</span> <span class="arrow">→</span></a>
             </div>
           </article>
@@ -212,7 +214,7 @@
           </article>
           <article class="card">
             <p class="card-no">07</p>
-            <h3><span class="zh">代码编辑器（规划）</span><span class="en">Code editor (planned)</span></h3>
+            <h3><span class="zh">代码编辑器（骨架）</span><span class="en">Code editor (skeleton)</span></h3>
             <p>
               <span class="zh">CobBox 2 新编辑器不再使用积木，改为直接写代码：前端 TS/JS 调用 Rust 编译出的 WASM 后端模块，逻辑可读、可版本管理、便于扩展。</span>
               <span class="en">The CobBox 2 editor drops blocks in favor of code: frontend TS/JS calls the Rust-compiled WASM backend module, keeping logic readable, versionable and extensible.</span>
@@ -338,13 +340,13 @@
           <p class="eyebrow">Roadmap</p>
           <h2><span class="zh">现在到哪了</span><span class="en">Where it stands</span></h2>
           <p class="section-sub">
-            <span class="zh">CobBox 1：积木编辑 → 编译 → 运行 → 保存工程 → 素材与角色管理 → 模板与新建工程 → 工程管理页 → 单文件导出 → 导出 Windows 游戏 EXE → 桌面安装包 / 安卓 APK 全部打通。CobBox 2：Rust WASM 核心与物理已起步，代码编辑器与现成功能模块库为下一步规划。</span>
-            <span class="en">CobBox 1: edit → compile → run → save → assets → templates → project hub → HTML5 export → Windows EXE → desktop installer / Android APK all work. CobBox 2: Rust WASM core and physics are underway; a code editor and ready module library are next on the roadmap.</span>
+            <span class="zh">CobBox 1：积木编辑 → 编译 → 运行 → 保存工程 → 素材与角色管理 → 模板与新建工程 → 工程管理页 → 单文件导出 → 导出 Windows 游戏 EXE → 桌面安装包 / 安卓 APK 全部打通。CobBox 2：Rust WASM 核心、IR 解释器与物理后端已落地，已放出早期骨架在线预览，代码编辑器与现成功能模块库持续完善中。</span>
+            <span class="en">CobBox 1: edit → compile → run → save → assets → templates → project hub → HTML5 export → Windows EXE → desktop installer / Android APK all work. CobBox 2: the Rust WASM core, IR interpreter and physics backend are in place, with an early skeleton preview live; the code editor and module library are still being built out.</span>
           </p>
         </div>
         <ol class="roadmap">
           <li>
-            <span class="state"><span class="zh">规划中 · CobBox 2</span><span class="en">Planned · CobBox 2</span></span>
+            <span class="state"><span class="zh">已落地 · CobBox 2</span><span class="en">Landed · CobBox 2</span></span>
             <div>
               <h3><span class="zh">Rust WASM 后端核心</span><span class="en">Rust WASM backend core</span></h3>
               <p>
@@ -772,6 +774,7 @@ npm run dev   # http://127.0.0.1:5183</code></pre>
         <a href="#changelog"><span class="zh">版本日志</span><span class="en">Release log</span></a>
         <a href="./demo/"><span class="zh">在线演示</span><span class="en">Live demo</span></a>
         <a href="./demo-beta/"><span class="zh">测试版演示</span><span class="en">Beta demo</span></a>
+        <a href="./demo2/"><span class="zh">CobBox2 预览</span><span class="en">CobBox2 preview</span></a>
         <a href="https://github.com/ONGIKAN/cobbox" target="_blank" rel="noreferrer"><span class="zh">GitHub 仓库</span><span class="en">GitHub repo</span></a>
         <a href="https://github.com/ONGIKAN/cobbox/tree/v2/box2d" target="_blank" rel="noreferrer"><span class="zh">CobBox 2（开发中）</span><span class="en">CobBox 2 (dev)</span></a>
         <a href="https://github.com/ONGIKAN/cobbox/blob/main/docs/技术方案-v1.md" target="_blank" rel="noreferrer"><span class="zh">技术方案</span><span class="en">Design doc</span></a>
