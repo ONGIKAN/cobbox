@@ -321,7 +321,16 @@ impl<'a> Ctx<'a> {
           && self.input.mouse_y >= a.y - hh
           && self.input.mouse_y <= a.y + hh
       }
-      crate::ir::TouchingTarget::Sprite { sprite_id: other } => self.hook.touching(sprite_id, other),
+      crate::ir::TouchingTarget::Sprite { sprite_id: other } => {
+        // 对齐旧版：目标角色不存在或不可见时不参与接触判定，直接短路 false。
+        let Some(target) = self.sprites.get(other) else {
+          return false;
+        };
+        if !target.visible {
+          return false;
+        }
+        self.hook.touching(sprite_id, other)
+      }
     }
   }
 
@@ -968,6 +977,8 @@ impl Runtime {
         if frame.repeat_left > 1 {
           frame.repeat_left -= 1;
           frame.index = 0;
+          // 对齐旧版：每轮 body 结束后让出一帧，下帧再执行下一轮。
+          return Yield::Frame;
         } else {
           thread.frames.pop();
         }

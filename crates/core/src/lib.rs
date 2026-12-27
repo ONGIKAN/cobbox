@@ -293,6 +293,17 @@ mod tests {
     }
   }
 
+  /// 接触判定记录 Hook：由后端报告两角色是否接触。
+  #[derive(Default)]
+  struct TouchingRecorder {
+    contacted: bool,
+  }
+  impl runtime::BackendHook for TouchingRecorder {
+    fn touching(&self, _a: &str, _b: &str) -> bool {
+      self.contacted
+    }
+  }
+
   #[test]
   fn physics_nodes_forward_to_backend_hook() {
     let mut project = sample_project();
@@ -566,5 +577,115 @@ mod tests {
     assert_eq!(visuals.len(), 1, "不可见角色不应进入快照");
     assert_eq!(visuals[0].id, "sprite_cat");
     assert_eq!(visuals[0].asset_id, Some("ac1".to_string()));
+  }
+
+  // ── M2：repeat 轮次间让帧（对齐旧版 generator 每轮 body 后 yield FRAME） ──
+
+  #[test]
+  fn repeat_yields_between_rounds() {
+    let mut project = sample_project();
+    project.scripts = vec![CompiledScript {
+      sprite_id: "sprite_cat".to_string(),
+      hat: Hat::Flag,
+      body: vec![IRNode::Repeat {
+        times: num(3.0),
+        body: vec![IRNode::ChangeVar {
+          var_id: "var_score".to_string(),
+          value: num(1.0),
+        }],
+      }],
+    }];
+    let mut runtime = runtime::Runtime::new(project);
+    runtime.start();
+
+    // 第 1 帧：跑完第一轮，轮次间让帧，变量 = 1。
+    runtime.advance(runtime::FIXED_DT_MS);
+    assert_eq!(
+      runtime.variable("var_score"),
+      Some(&VariableValue::Number(1.0))
+    );
+    // 第 2 帧：第二轮，变量 = 2。
+    runtime.advance(runtime::FIXED_DT_MS);
+    assert_eq!(
+      runtime.variable("var_score"),
+      Some(&VariableValue::Number(2.0))
+    );
+    // 第 3 帧：第三轮，变量 = 3。
+    runtime.advance(runtime::FIXED_DT_MS);
+    assert_eq!(
+      runtime.variable("var_score"),
+      Some(&VariableValue::Number(3.0))
+    );
+  }
+
+  // ── M2：Touching 目标不存在 / 不可见时 core 短路 false ──
+
+  #[test]
+  fn touching_invisible_target_short_circuits() {
+    let mut other = SpriteDef {
+      id: "other".to_string(),
+      name: "对方".to_string(),
+      x: 0.0,
+      y: 0.0,
+      rotation: 90.0,
+      size: 100.0,
+      visible: true,
+      z_index: 0,
+      rotation_style: RotationStyle::AllAround,
+      group_id: None,
+      costumes: vec![],
+      sounds: vec![],
+      physics: None,
+    };
+    let touching_expr = IRExpr::Touching {
+      target: crate::ir::TouchingTarget::Sprite {
+        sprite_id: "other".to_string(),
+      },
+    };
+
+    // 目标可见：后端判定接触，表达式为真。
+    let mut project = sample_project();
+    project.sprites.push(other.clone());
+    project.scripts = vec![CompiledScript {
+      sprite_id: "sprite_cat".to_string(),
+      hat: Hat::Flag,
+      body: vec![IRNode::SetVar {
+        var_id: "var_score".to_string(),
+        value: touching_expr.clone(),
+      }],
+    }];
+    let hook = Box::new(TouchingRecorder { contacted: true });
+    let mut runtime = runtime::Runtime::with_hook(project, hook);
+    runtime.start();
+    for _ in 0..5 {
+      runtime.advance(runtime::FIXED_DT_MS);
+    }
+    assert_eq!(
+      runtime.variable("var_score"),
+      Some(&VariableValue::Number(1.0))
+    );
+
+    // 目标隐藏：core 短路，不查后端，表达式为假。
+    other.visible = false;
+    let mut project2 = sample_project();
+    project2.sprites.push(other);
+    project2.scripts = vec![CompiledScript {
+      sprite_id: "sprite_cat".to_string(),
+      hat: Hat::Flag,
+      body: vec![IRNode::SetVar {
+        var_id: "var_score".to_string(),
+        value: touching_expr,
+      }],
+    }];
+    let hook2 = Box::new(TouchingRecorder { contacted: true });
+    let mut runtime2 = runtime::Runtime::with_hook(project2, hook2);
+    runtime2.start();
+    for _ in 0..5 {
+      runtime2.advance(runtime::FIXED_DT_MS);
+    }
+    assert_eq!(
+      runtime2.variable("var_score"),
+      Some(&VariableValue::Number(0.0))
+    );
   }
 }
