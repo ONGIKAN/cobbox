@@ -3,10 +3,10 @@
  *
  * 坐标沿用 Scratch 约定（原点舞台中心、+y 向上）；本层不做坐标系换算，换算由 Phaser 预览层负责。
  *
- * 待构建产物接入，无头环境未验证：
- * - `loadGlue()` 动态导入的胶水模块尚未在本机编译产出；
- * - `visuals_json` / `variable_json` / `sprite_state_json` / `collision_groups_json`
- *   返回的 JSON 字段名以真实胶水产物为准，下方归一化同时容忍 snake_case 与 camelCase。
+ * 胶水产物由 `tools/build-wasm-glue.mjs` 生成到 `packages/cobbox2/wasm/`；
+ * 运行时实例化 / 首帧快照在无头浏览器环境尚未验证。
+ * `visuals_json` / `variable_json` / `sprite_state_json` / `collision_groups_json`
+ * 返回的 JSON 字段名以真实胶水产物为准，下方归一化同时容忍 snake_case 与 camelCase。
  */
 
 import type {
@@ -144,7 +144,8 @@ let gluePromise: Promise<typeof import('@cobbox2/wasm-glue')> | null = null;
 
 /**
  * 加载 wasm-bindgen 胶水模块（单例缓存）。
- * 待构建产物接入，无头环境未验证：真实路径 / 初始化参数以 WASM 构建产物为准。
+ * 产物由 `tools/build-wasm-glue.mjs` 生成到 `packages/cobbox2/wasm/`；
+ * 真实产物默认导出即异步初始化函数（无命名 `init`）。
  */
 export async function loadGlue(): Promise<typeof import('@cobbox2/wasm-glue')> {
   if (!gluePromise) {
@@ -365,13 +366,13 @@ export class WasmEngine {
 }
 
 /**
- * 工厂占位：从编译后工程创建 WASM 引擎。
- * 内部经胶水 `CobBoxEngine.from_json(JSON.stringify(project))` 构建；
- * 胶水加载 / 初始化逻辑封装在 `loadGlue()` 中，待构建产物接入，无头环境未验证。
+ * 工厂：从编译后工程创建 WASM 引擎。
+ * 经胶水默认导出完成异步初始化，再由 `CobBoxEngine.from_json(JSON.stringify(project))` 构建；
+ * 胶水加载 / 初始化逻辑封装在 `loadGlue()` 中。
  */
 export async function createEngineFromProject(project: CompiledProject): Promise<WasmEngine> {
   const glue = await loadGlue();
-  await glue.init();
+  await glue.default();
   const engine = glue.CobBoxEngine.from_json(JSON.stringify(project));
   return new WasmEngine(engine);
 }

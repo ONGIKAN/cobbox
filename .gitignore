@@ -2,6 +2,7 @@ node_modules/
 target/
 **/target/
 apps/editor/dist/
+apps/editor2/dist/
 apps/desktop/editor-dist/
 apps/desktop/release/
 apps/desktop/src-tauri/target/
@@ -31,3 +32,6 @@ promo/preview/
 
 # local workspace notes (not tracked)
 /.workspace/
+# CobBox2 WASM glue build artifacts（由 tools/build-wasm-glue.mjs 生成，不提交）
+packages/cobbox2/wasm/*
+!packages/cobbox2/wasm/.gitkeep

@@ -1,14 +1,27 @@
 /**
  * wasm-bindgen 生成胶水产物的 ambient 类型声明。
  *
- * 待构建产物接入，无头环境未验证：
- * 当前仓库尚未编译 WASM 胶水 JS，本文件仅保证 `tsc` 在无胶水产物时也能通过类型检查；
- * 真实接入时以 `crates/bindings-wasm/src/lib.rs` 导出方法为准，若签名漂移需同步修订本声明。
+ * 产物由 `tools/build-wasm-glue.mjs`（cargo wasm32 构建 → wasm-bindgen web target）生成，
+ * 输出到 `packages/cobbox2/wasm/`（胶水 JS 与 bg.wasm 同目录，该目录不提交）。
+ *
+ * 真实产物导出口径（2026-12-28 核对生成的 cobbox_bindings_wasm.js）：
+ * - 默认导出即异步初始化函数（`__wbg_init as default`），**没有命名 `init`**；
+ * - 命名导出 `initSync`；
+ * - 命名导出 `class CobBoxEngine`（静态 `from_json(project_json)`）。
+ * 若 Rust 侧导出方法签名漂移，需同步修订本声明。
  */
 
 declare module '@cobbox2/wasm-glue' {
-  /** wasm-bindgen 初始化入口；传入模块路径或内联字节时按胶水约定解析。 */
-  export function init(input?: { module_or_path?: string | Uint8Array }): Promise<void>;
+  /** 初始化入参：可省略（走胶水内置 bg.wasm URL），或显式传模块路径 / URL / 字节 / 已编译模块。 */
+  export interface GlueInitInput {
+    module_or_path?: string | URL | Uint8Array | Request | Response | WebAssembly.Module;
+  }
+
+  /** 异步初始化入口（真实产物默认导出）。 */
+  export default function init(input?: GlueInitInput): Promise<unknown>;
+
+  /** 同步初始化入口（真实产物命名导出 initSync）。 */
+  export function initSync(input?: GlueInitInput): unknown;
 
   /**
    * 引擎会话：持有核心运行时；方法名与 Rust `#[wasm_bindgen]` 导出一一对应。

@@ -16,6 +16,7 @@
     "smoke": "node tools/e2e-smoke.mjs",
     "smoke:mobile": "node tools/e2e-mobile.mjs",
     "build:standalone": "node tools/build-standalone.mjs",
+    "build:wasm": "node tools/build-wasm-glue.mjs",
     "build:desktop": "node tools/pack-desktop.mjs"
   },
   "devDependencies": {

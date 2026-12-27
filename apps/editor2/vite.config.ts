@@ -11,6 +11,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@cobbox/cobbox2': path.resolve(ROOT, '../../packages/cobbox2/src/index.ts'),
+      '@cobbox2/wasm-glue': path.resolve(ROOT, '../../packages/cobbox2/wasm/cobbox_bindings_wasm.js'),
     },
   },
   server: {
