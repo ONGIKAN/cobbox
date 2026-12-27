@@ -1,0 +1,73 @@
+.editor2-app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  margin: 0;
+  background: #14161a;
+  color: #e6e8eb;
+  font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+}
+
+.editor2-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  border-bottom: 1px solid #2a2e33;
+}
+
+.editor2-toolbar button {
+  padding: 6px 16px;
+  border: 1px solid #3a4048;
+  border-radius: 6px;
+  background: #22262c;
+  color: #e6e8eb;
+  cursor: pointer;
+}
+
+.editor2-toolbar button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.editor2-score {
+  font-variant-numeric: tabular-nums;
+}
+
+.editor2-status {
+  color: #9aa4af;
+}
+
+.editor2-error {
+  color: #ff6b6b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.editor2-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.editor2-pane {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.editor2-editor {
+  border-right: 1px solid #2a2e33;
+}
+
+.editor2-editor .cm-editor {
+  height: 100%;
+}
+
+.editor2-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0e1013;
+}

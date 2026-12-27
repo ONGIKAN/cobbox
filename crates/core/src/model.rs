@@ -75,7 +75,7 @@ pub enum ColliderShape {
 /// 角色物理属性（可选；缺省表示该角色不参与物理模拟）
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PhysicsBodyDef {
-  #[serde(default)]
+  #[serde(default, alias = "bodyType")]
   pub body_type: BodyType,
   #[serde(default)]
   pub shape: ColliderShape,
@@ -89,7 +89,7 @@ pub struct PhysicsBodyDef {
   #[serde(default = "default_restitution")]
   pub restitution: f32,
   /// 重力缩放，0 = 不受重力影响
-  #[serde(default = "default_gravity_scale")]
+  #[serde(default = "default_gravity_scale", alias = "gravityScale")]
   pub gravity_scale: f32,
   /// 传感器碰撞体：只检测重叠 / 接触查询，不产生物理接触力与碰撞响应
   #[serde(default)]
@@ -98,10 +98,10 @@ pub struct PhysicsBodyDef {
   #[serde(default)]
   pub ccd: bool,
   /// 碰撞层归属位掩码（u32 各 bit 对应一层）；默认全部层
-  #[serde(default = "default_all_groups")]
+  #[serde(default = "default_all_groups", alias = "collisionMemberships")]
   pub collision_memberships: u32,
   /// 可碰撞层过滤位掩码；默认与全部层碰撞
-  #[serde(default = "default_all_groups")]
+  #[serde(default = "default_all_groups", alias = "collisionFilter")]
   pub collision_filter: u32,
 }
 

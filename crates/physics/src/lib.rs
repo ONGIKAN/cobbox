@@ -100,6 +100,9 @@ impl PhysicsWorld {
       .collision_groups(groups);
 
     let (body, collider) = self.world.insert(builder, collider);
+    if let Some(rb) = self.world.bodies.get_mut(body) {
+      rb.set_gravity_scale(def.gravity_scale, true);
+    }
     self.bodies.insert(
       id.to_string(),
       BodyHandles {
@@ -189,16 +192,26 @@ impl PhysicsWorld {
     }
   }
 
-  /// 两角色当前是否处于接触（刚体碰撞）。
+  /// 两角色当前是否处于接触（刚体碰撞 / 传感器重叠）。
+  ///
+  /// 判定 = 接触图活跃接触 ∪ 交集图重叠：rapier 0.36 中传感器碰撞体只进入交集图、
+  /// 不进接触图，因此接触图未命中时再查交集图；`intersection_pair` 对非传感器对同样安全，
+  /// 无需先读 `is_sensor` 标记。任一句柄不存在返回 false。
   pub fn touching(&self, a: &str, b: &str) -> bool {
     let (Some(ha), Some(hb)) = (self.bodies.get(a), self.bodies.get(b)) else {
       return false;
     };
-    self
+    if self
       .world
       .contact_pair(ha.collider, hb.collider)
       .map(|pair| pair.has_any_active_contact())
       .unwrap_or(false)
+    {
+      return true;
+    }
+    self.world
+      .intersection_pair(ha.collider, hb.collider)
+      .is_some_and(|intersecting| intersecting)
   }
 
   /// 角色是否已在物理世界中创建刚体。
@@ -510,6 +523,18 @@ impl PhysicsHook {
 impl BackendHook for PhysicsHook {
   fn step_physics(&mut self, dt_ms: f32) {
     self.physics.step(dt_ms);
+  }
+
+  fn add_body(
+    &mut self,
+    id: &str,
+    def: &PhysicsBodyDef,
+    x: f32,
+    y: f32,
+    pixel_w: f32,
+    pixel_h: f32,
+  ) {
+    self.physics.add_body(id, def, x, y, pixel_w, pixel_h);
   }
 
   fn sync_sprites(&mut self, sprites: &mut [SpriteState]) {
@@ -975,5 +1000,63 @@ mod tests {
     for _ in 0..10 {
       physics.step(1000.0 / 60.0);
     }
+  }
+
+  #[test]
+  fn hook_registered_overlapping_bodies_contact_after_step() {
+    // 测试世界重力置 0，避免动态刚体受重力掉落分离后宽阶段不再命中。
+    let mut hook = PhysicsHook::new(PhysicsWorld::new(0.0));
+    let dynamic_def = sample_def(BodyType::Dynamic);
+    let static_def = sample_def(BodyType::Static);
+    hook.add_body("a", &dynamic_def, 0.0, 0.0, 40.0, 40.0);
+    hook.add_body("b", &static_def, 0.0, 0.0, 60.0, 20.0);
+
+    // 未注册刚体：接触查询安全返回 false，不 panic。
+    assert!(!hook.touching("a", "missing"));
+    assert!(!hook.touching("missing", "b"));
+
+    // 步进若干步后，同位置重叠的注册刚体应产生接触。
+    for _ in 0..30 {
+      hook.step_physics(1000.0 / 60.0);
+    }
+    assert!(hook.touching("a", "b"), "重叠的注册刚体步进后应接触");
+  }
+
+  #[test]
+  fn add_body_applies_gravity_scale_from_def() {
+    let mut world = PhysicsWorld::new(1.0);
+    let mut def = sample_def(BodyType::Dynamic);
+    def.gravity_scale = 0.5;
+    world.add_body("a", &def, 0.0, 0.0, 40.0, 40.0);
+    let handles = world.bodies.get("a").expect("刚体已注册");
+    let rb = world.world.bodies.get(handles.body).expect("刚体句柄有效");
+    assert!((rb.gravity_scale() - 0.5).abs() < 1e-6);
+  }
+
+  #[test]
+  fn sensor_body_reports_overlap_via_intersection_graph() {
+    // 测试世界重力置 0，避免动态刚体受重力掉落分离后宽阶段不再命中。
+    let mut hook = PhysicsHook::new(PhysicsWorld::new(0.0));
+    let mut sensor_def = sample_def(BodyType::Static);
+    sensor_def.sensor = true;
+    let dynamic_def = sample_def(BodyType::Dynamic);
+    hook.add_body("coin", &sensor_def, 0.0, 0.0, 60.0, 20.0);
+    hook.add_body("player", &dynamic_def, 0.0, 0.0, 40.0, 40.0);
+
+    for _ in 0..30 {
+      hook.step_physics(1000.0 / 60.0);
+    }
+    assert!(
+      hook.touching("coin", "player"),
+      "传感器重叠应经交集图判定为接触"
+    );
+
+    // 分离位置：交集图不命中，不应判定接触。
+    hook.remove_body("player");
+    hook.add_body("far", &dynamic_def, 500.0, 0.0, 40.0, 40.0);
+    for _ in 0..10 {
+      hook.step_physics(1000.0 / 60.0);
+    }
+    assert!(!hook.touching("coin", "far"), "分离刚体不应判定接触");
   }
 }

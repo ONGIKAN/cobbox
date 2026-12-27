@@ -20,8 +20,9 @@
       "@cobbox/i18n": ["packages/i18n/src/index.ts"],
       "@cobbox/blocks": ["packages/blocks/src/index.ts"],
       "@cobbox/runtime": ["packages/runtime/src/index.ts"],
-      "@cobbox/engine-phaser": ["packages/engine-phaser/src/index.ts"]
+      "@cobbox/engine-phaser": ["packages/engine-phaser/src/index.ts"],
+      "@cobbox/cobbox2": ["packages/cobbox2/src/index.ts"]
     }
   },
-  "include": ["apps/editor/src", "apps/editor/*.d.ts", "packages/*/src"]
+  "include": ["apps/editor/src", "apps/editor/*.d.ts", "apps/editor2/src", "apps/editor2/*.d.ts", "packages/*/src"]
 }

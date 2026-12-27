@@ -37,6 +37,18 @@ fn xorshift64(mut x: u64) -> u64 {
 pub trait BackendHook {
   /// 推进物理世界一个固定步长（dt_ms 为毫秒）
   fn step_physics(&mut self, _dt_ms: f32) {}
+  /// 为角色在物理世界注册刚体与碰撞体（默认空实现，物理后端覆盖）；
+  /// `pixel_w` / `pixel_h` 为碰撞体显示尺寸（像素），无 adapter 精确精灵尺寸时由运行时按比例近似。
+  fn add_body(
+    &mut self,
+    _id: &str,
+    _def: &crate::model::PhysicsBodyDef,
+    _x: f32,
+    _y: f32,
+    _pixel_w: f32,
+    _pixel_h: f32,
+  ) {
+  }
   /// 把物理世界算完的角色位置回写到场景实体
   fn sync_sprites(&mut self, _sprites: &mut [SpriteState]) {}
 
@@ -706,6 +718,22 @@ impl Runtime {
           .collect()
       })
       .unwrap_or_default();
+    let mut hook = hook;
+    // 为带物理定义的角色注册刚体与碰撞体。碰撞体像素尺寸为近似值：基准 40×40，
+    // 按角色 size% 缩放（无 adapter 精确精灵尺寸）；无物理定义的角色不进物理世界。
+    for sprite in &project.sprites {
+      if let Some(def) = &sprite.physics {
+        let scale = sprite.size / 100.0;
+        hook.add_body(
+          &sprite.id,
+          def,
+          sprite.x,
+          sprite.y,
+          40.0 * scale,
+          40.0 * scale,
+        );
+      }
+    }
     Self {
       project,
       sprites,
@@ -774,7 +802,8 @@ impl Runtime {
     self.elapsed_ms += dt_ms;
     self.handle_hats();
     self.run_threads();
-    // 物理结果回写场景
+    // 先推进物理世界，再把物理结果回写场景实体。
+    self.hook.step_physics(dt_ms);
     let mut states: Vec<SpriteState> = self.sprites.values().cloned().collect();
     self.hook.sync_sprites(&mut states);
     for state in states {

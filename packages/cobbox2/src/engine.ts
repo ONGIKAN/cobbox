@@ -1,0 +1,377 @@
+/**
+ * WASM 引擎桥接层：封装 wasm-bindgen 胶水实例，对外暴露 camelCase 的 TS 薄封装。
+ *
+ * 坐标沿用 Scratch 约定（原点舞台中心、+y 向上）；本层不做坐标系换算，换算由 Phaser 预览层负责。
+ *
+ * 待构建产物接入，无头环境未验证：
+ * - `loadGlue()` 动态导入的胶水模块尚未在本机编译产出；
+ * - `visuals_json` / `variable_json` / `sprite_state_json` / `collision_groups_json`
+ *   返回的 JSON 字段名以真实胶水产物为准，下方归一化同时容忍 snake_case 与 camelCase。
+ */
+
+import type {
+  BodyType,
+  CollisionGroupsView,
+  CompiledProject,
+  InputStateJson,
+  RenderItem,
+  RotationStyle,
+  SpriteStateView,
+  VariableView,
+  VisualSnapshot,
+} from './types';
+
+/** 与胶水类同构的引擎接口（与 `@cobbox2/wasm-glue` 导出的 `CobBoxEngine` 方法签名一致），便于测试与隔离。 */
+export interface CobBoxEngineLike {
+  start(): void;
+  stop(): void;
+  is_running(): boolean;
+  advance(dt_ms: number): void;
+  visuals_json(): string;
+  set_input_json(input_json: string): void;
+  variable_json(id: string): string;
+  sprite_state_json(id: string): string;
+
+  apply_force(id: string, fx: number, fy: number): void;
+  apply_impulse(id: string, ix: number, iy: number): void;
+  set_velocity(id: string, vx: number, vy: number): void;
+  touching(a: string, b: string): boolean;
+
+  set_body_type(id: string, body_type: string): void;
+  set_friction(id: string, value: number): void;
+  set_restitution(id: string, value: number): void;
+  set_gravity_scale(id: string, scale: number): void;
+  remove_body(id: string): boolean;
+  set_sensor(id: string, sensor: boolean): void;
+  set_ccd(id: string, enabled: boolean): void;
+  is_ccd(id: string): boolean;
+  set_collision_groups(id: string, memberships: number, filter: number): void;
+  collision_groups_json(id: string): string;
+
+  add_revolute_joint(
+    body_a: string,
+    body_b: string,
+    anchor_a_x: number,
+    anchor_a_y: number,
+    anchor_b_x: number,
+    anchor_b_y: number,
+  ): string | null;
+  add_prismatic_joint(
+    body_a: string,
+    body_b: string,
+    anchor_a_x: number,
+    anchor_a_y: number,
+    anchor_b_x: number,
+    anchor_b_y: number,
+    axis_x: number,
+    axis_y: number,
+  ): string | null;
+  add_fixed_joint(
+    body_a: string,
+    body_b: string,
+    anchor_a_x: number,
+    anchor_a_y: number,
+    anchor_b_x: number,
+    anchor_b_y: number,
+  ): string | null;
+  add_rope_joint(
+    body_a: string,
+    body_b: string,
+    anchor_a_x: number,
+    anchor_a_y: number,
+    anchor_b_x: number,
+    anchor_b_y: number,
+    max_dist: number,
+  ): string | null;
+  add_spring_joint(
+    body_a: string,
+    body_b: string,
+    anchor_a_x: number,
+    anchor_a_y: number,
+    anchor_b_x: number,
+    anchor_b_y: number,
+    rest_length: number,
+    stiffness: number,
+    damping: number,
+  ): string | null;
+  remove_joint(id: string): boolean;
+  has_joint(id: string): boolean;
+}
+
+// ── JSON 归一化辅助 ─────────────────────────────────────────────────────────
+
+function num(value: unknown): number {
+  return typeof value === 'number' ? value : Number(value ?? 0);
+}
+
+function asRecord(raw: string): Record<string, unknown> {
+  if (raw === '' || raw === 'null') return {};
+  return JSON.parse(raw) as Record<string, unknown>;
+}
+
+function normalizeItem(raw: Record<string, unknown>): RenderItem {
+  return {
+    id: String(raw.id ?? ''),
+    x: num(raw.x),
+    y: num(raw.y),
+    direction: num(raw.direction),
+    size: num(raw.size),
+    visible: Boolean(raw.visible),
+    zIndex: num(raw.zIndex ?? raw.z_index),
+    rotationStyle: (raw.rotationStyle ?? raw.rotation_style ?? 'all-around') as RotationStyle,
+    costumeIndex: num(raw.costumeIndex ?? raw.costume_index),
+    assetId: (raw.assetId ?? raw.asset_id ?? null) as string | null,
+  };
+}
+
+function normalizeState(raw: Record<string, unknown>): SpriteStateView {
+  return {
+    id: String(raw.id ?? ''),
+    x: num(raw.x),
+    y: num(raw.y),
+    direction: num(raw.direction),
+    size: num(raw.size),
+    visible: Boolean(raw.visible),
+    zIndex: num(raw.zIndex ?? raw.z_index),
+    rotationStyle: (raw.rotationStyle ?? raw.rotation_style ?? 'all-around') as RotationStyle,
+    costumeIndex: num(raw.costumeIndex ?? raw.costume_index),
+  };
+}
+
+// ── 胶水模块加载 ─────────────────────────────────────────────────────────────
+
+let gluePromise: Promise<typeof import('@cobbox2/wasm-glue')> | null = null;
+
+/**
+ * 加载 wasm-bindgen 胶水模块（单例缓存）。
+ * 待构建产物接入，无头环境未验证：真实路径 / 初始化参数以 WASM 构建产物为准。
+ */
+export async function loadGlue(): Promise<typeof import('@cobbox2/wasm-glue')> {
+  if (!gluePromise) {
+    gluePromise = import('@cobbox2/wasm-glue');
+  }
+  return gluePromise;
+}
+
+// ── 引擎薄封装 ──────────────────────────────────────────────────────────────
+
+/** WASM 引擎会话：转发胶水调用，内部完成 JSON 解析与字段归一化。 */
+export class WasmEngine {
+  constructor(private readonly glue: CobBoxEngineLike) {}
+
+  start(): void {
+    this.glue.start();
+  }
+
+  stop(): void {
+    this.glue.stop();
+  }
+
+  isRunning(): boolean {
+    return this.glue.is_running();
+  }
+
+  advance(dtMs: number): void {
+    this.glue.advance(dtMs);
+  }
+
+  /** 当前帧角色快照列表（归一化为 TS 驼峰形态） */
+  visuals(): RenderItem[] {
+    const snapshot = asRecord(this.glue.visuals_json());
+    const items = Array.isArray(snapshot.items) ? (snapshot.items as Record<string, unknown>[]) : [];
+    return items.map(normalizeItem);
+  }
+
+  /** 整帧可视化快照（运行态 / 已 elapsed 秒数一并透传） */
+  visualSnapshot(): VisualSnapshot {
+    const snapshot = asRecord(this.glue.visuals_json());
+    const items = Array.isArray(snapshot.items) ? (snapshot.items as Record<string, unknown>[]) : [];
+    return {
+      items: items.map(normalizeItem),
+      running: Boolean(snapshot.running),
+      elapsedSeconds: num(snapshot.elapsedSeconds ?? snapshot.elapsed_seconds),
+    };
+  }
+
+  setInput(state: InputStateJson): void {
+    this.glue.set_input_json(JSON.stringify(state));
+  }
+
+  /** 读取变量；不存在返回 null */
+  variable(id: string): VariableView | null {
+    const raw = this.glue.variable_json(id);
+    if (raw === '' || raw === 'null') return null;
+    const parsed = JSON.parse(raw) as { type?: string; value?: VariableView['value'] };
+    return { type: parsed.type === 'text' ? 'text' : 'number', value: parsed.value ?? 0 };
+  }
+
+  /** 读取角色运行时状态快照；不存在返回 null */
+  spriteState(id: string): SpriteStateView | null {
+    const raw = this.glue.sprite_state_json(id);
+    if (raw === '' || raw === 'null') return null;
+    return normalizeState(JSON.parse(raw) as Record<string, unknown>);
+  }
+
+  // ── 基础物理操作 ──
+
+  touching(a: string, b: string): boolean {
+    return this.glue.touching(a, b);
+  }
+
+  applyForce(id: string, fx: number, fy: number): void {
+    this.glue.apply_force(id, fx, fy);
+  }
+
+  applyImpulse(id: string, ix: number, iy: number): void {
+    this.glue.apply_impulse(id, ix, iy);
+  }
+
+  setVelocity(id: string, vx: number, vy: number): void {
+    this.glue.set_velocity(id, vx, vy);
+  }
+
+  // ── 物理属性操作 ──
+
+  setBodyType(id: string, bodyType: BodyType): void {
+    this.glue.set_body_type(id, bodyType);
+  }
+
+  setFriction(id: string, value: number): void {
+    this.glue.set_friction(id, value);
+  }
+
+  setRestitution(id: string, value: number): void {
+    this.glue.set_restitution(id, value);
+  }
+
+  setGravityScale(id: string, scale: number): void {
+    this.glue.set_gravity_scale(id, scale);
+  }
+
+  removeBody(id: string): boolean {
+    return this.glue.remove_body(id);
+  }
+
+  setSensor(id: string, sensor: boolean): void {
+    this.glue.set_sensor(id, sensor);
+  }
+
+  setCcd(id: string, enabled: boolean): void {
+    this.glue.set_ccd(id, enabled);
+  }
+
+  isCcd(id: string): boolean {
+    return this.glue.is_ccd(id);
+  }
+
+  setCollisionGroups(id: string, memberships: number, filter: number): void {
+    this.glue.set_collision_groups(id, memberships, filter);
+  }
+
+  collisionGroups(id: string): CollisionGroupsView {
+    const parsed = asRecord(this.glue.collision_groups_json(id));
+    return { memberships: num(parsed.memberships), filter: num(parsed.filter) };
+  }
+
+  // ── 关节操作（五类） ──
+
+  addRevoluteJoint(
+    bodyA: string,
+    bodyB: string,
+    anchorAx: number,
+    anchorAy: number,
+    anchorBx: number,
+    anchorBy: number,
+  ): string | null {
+    return this.glue.add_revolute_joint(bodyA, bodyB, anchorAx, anchorAy, anchorBx, anchorBy);
+  }
+
+  addPrismaticJoint(
+    bodyA: string,
+    bodyB: string,
+    anchorAx: number,
+    anchorAy: number,
+    anchorBx: number,
+    anchorBy: number,
+    axisX: number,
+    axisY: number,
+  ): string | null {
+    return this.glue.add_prismatic_joint(
+      bodyA,
+      bodyB,
+      anchorAx,
+      anchorAy,
+      anchorBx,
+      anchorBy,
+      axisX,
+      axisY,
+    );
+  }
+
+  addFixedJoint(
+    bodyA: string,
+    bodyB: string,
+    anchorAx: number,
+    anchorAy: number,
+    anchorBx: number,
+    anchorBy: number,
+  ): string | null {
+    return this.glue.add_fixed_joint(bodyA, bodyB, anchorAx, anchorAy, anchorBx, anchorBy);
+  }
+
+  addRopeJoint(
+    bodyA: string,
+    bodyB: string,
+    anchorAx: number,
+    anchorAy: number,
+    anchorBx: number,
+    anchorBy: number,
+    maxDist: number,
+  ): string | null {
+    return this.glue.add_rope_joint(bodyA, bodyB, anchorAx, anchorAy, anchorBx, anchorBy, maxDist);
+  }
+
+  addSpringJoint(
+    bodyA: string,
+    bodyB: string,
+    anchorAx: number,
+    anchorAy: number,
+    anchorBx: number,
+    anchorBy: number,
+    restLength: number,
+    stiffness: number,
+    damping: number,
+  ): string | null {
+    return this.glue.add_spring_joint(
+      bodyA,
+      bodyB,
+      anchorAx,
+      anchorAy,
+      anchorBx,
+      anchorBy,
+      restLength,
+      stiffness,
+      damping,
+    );
+  }
+
+  removeJoint(id: string): boolean {
+    return this.glue.remove_joint(id);
+  }
+
+  hasJoint(id: string): boolean {
+    return this.glue.has_joint(id);
+  }
+}
+
+/**
+ * 工厂占位：从编译后工程创建 WASM 引擎。
+ * 内部经胶水 `CobBoxEngine.from_json(JSON.stringify(project))` 构建；
+ * 胶水加载 / 初始化逻辑封装在 `loadGlue()` 中，待构建产物接入，无头环境未验证。
+ */
+export async function createEngineFromProject(project: CompiledProject): Promise<WasmEngine> {
+  const glue = await loadGlue();
+  await glue.init();
+  const engine = glue.CobBoxEngine.from_json(JSON.stringify(project));
+  return new WasmEngine(engine);
+}

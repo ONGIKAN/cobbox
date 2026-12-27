@@ -1,0 +1,11 @@
+{
+  "name": "@cobbox/cobbox2",
+  "version": "0.2.0-dev",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

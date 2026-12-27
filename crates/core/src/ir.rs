@@ -211,7 +211,10 @@ pub enum IRNode {
   PlayerMove { speed: IRExpr },
   // ── CobBox2 物理积木（M2 落地执行语义） ──
   #[serde(rename = "setBodyType")]
-  SetBodyType { body_type: crate::model::BodyType },
+  SetBodyType {
+    #[serde(alias = "bodyType")]
+    body_type: crate::model::BodyType,
+  },
   #[serde(rename = "applyForce")]
   ApplyForce { x: IRExpr, y: IRExpr },
   #[serde(rename = "applyImpulse")]

@@ -335,6 +335,121 @@ mod tests {
     assert_eq!(recorder.velocities[0], (5.0, 2.0));
   }
 
+  /// 刚体注册 + 物理步进记录 Hook：记录 add_body 入参与 step_physics 步长。
+  #[derive(Default)]
+  struct BodyRecorder {
+    added: Vec<(String, PhysicsBodyDef, f32, f32, f32, f32)>,
+    physics_steps: Vec<f32>,
+  }
+  struct BodyRecordingHook {
+    rec: std::rc::Rc<std::cell::RefCell<BodyRecorder>>,
+  }
+  impl runtime::BackendHook for BodyRecordingHook {
+    fn add_body(
+      &mut self,
+      id: &str,
+      def: &PhysicsBodyDef,
+      x: f32,
+      y: f32,
+      pixel_w: f32,
+      pixel_h: f32,
+    ) {
+      self.rec.borrow_mut().added.push((
+        id.to_string(),
+        def.clone(),
+        x,
+        y,
+        pixel_w,
+        pixel_h,
+      ));
+    }
+    fn step_physics(&mut self, dt_ms: f32) {
+      self.rec.borrow_mut().physics_steps.push(dt_ms);
+    }
+  }
+
+  #[test]
+  fn hook_registers_body_at_construction_and_steps_physics() {
+    let mut project = sample_project();
+    let def = PhysicsBodyDef {
+      body_type: BodyType::Dynamic,
+      ..Default::default()
+    };
+    project.sprites[0].physics = Some(def);
+
+    let rec = std::rc::Rc::new(std::cell::RefCell::new(BodyRecorder::default()));
+    let hook = Box::new(BodyRecordingHook { rec: rec.clone() });
+    let mut runtime = runtime::Runtime::with_hook(project, hook);
+
+    // 构造时：带物理定义的角色应被注册刚体；尺寸按 size 100% → 40×40 近似。
+    {
+      let recorder = rec.borrow();
+      assert_eq!(recorder.added.len(), 1);
+      let (id, def, x, y, w, h) = &recorder.added[0];
+      assert_eq!(id, "sprite_cat");
+      assert_eq!(def.body_type, BodyType::Dynamic);
+      assert_eq!(*x, -180.0);
+      assert_eq!(*y, -60.0);
+      assert_eq!(*w, 40.0);
+      assert_eq!(*h, 40.0);
+      assert!(recorder.physics_steps.is_empty(), "构造阶段不应步进物理");
+    }
+
+    // 启动并推进一个固定帧：step_physics 应以固定步长被调用一次。
+    runtime.start();
+    runtime.advance(runtime::FIXED_DT_MS);
+    let recorder = rec.borrow();
+    assert!(!recorder.physics_steps.is_empty());
+    assert!(
+      (recorder.physics_steps[0] - runtime::FIXED_DT_MS).abs() < 1e-6,
+      "首帧步长应等于固定步长: {}",
+      recorder.physics_steps[0]
+    );
+  }
+
+  #[test]
+  fn physics_def_and_set_body_type_camel_case_aliases() {
+    // TS 新桥接包序列化驼峰字段：bodyType / gravityScale / collisionMemberships / collisionFilter。
+    let json = r##"{
+      "bodyType": "dynamic",
+      "shape": "rect",
+      "density": 1.0,
+      "friction": 0.3,
+      "restitution": 0.2,
+      "gravityScale": 0.5,
+      "sensor": false,
+      "ccd": false,
+      "collisionMemberships": 3,
+      "collisionFilter": 5
+    }"##;
+    let def: PhysicsBodyDef = serde_json::from_str(json).expect("camelCase 物理定义反序列化");
+    assert_eq!(def.body_type, BodyType::Dynamic);
+    assert_eq!(def.gravity_scale, 0.5);
+    assert_eq!(def.collision_memberships, 3);
+    assert_eq!(def.collision_filter, 5);
+
+    // snake_case 既有兼容不能破坏。
+    let snake = r##"{
+      "body_type": "kinematic",
+      "gravity_scale": 0.0,
+      "collision_memberships": 1,
+      "collision_filter": 2
+    }"##;
+    let def2: PhysicsBodyDef = serde_json::from_str(snake).expect("snake_case 物理定义反序列化");
+    assert_eq!(def2.body_type, BodyType::Kinematic);
+    assert_eq!(def2.gravity_scale, 0.0);
+    assert_eq!(def2.collision_memberships, 1);
+    assert_eq!(def2.collision_filter, 2);
+
+    // IR 节点 setBodyType 的 bodyType 别名。
+    let node_json = r##"{ "op": "setBodyType", "bodyType": "static" }"##;
+    let node: IRNode = serde_json::from_str(node_json).expect("setBodyType camelCase 反序列化");
+    match node {
+      IRNode::SetBodyType { body_type } => assert_eq!(body_type, BodyType::Static),
+      other => panic!("应为 SetBodyType，实际 {other:?}"),
+    }
+  }
+
   // ── M2：旧 .gproj / 旧编译链 camelCase 兼容加载 ──
 
   #[test]
