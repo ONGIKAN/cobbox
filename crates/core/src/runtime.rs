@@ -324,9 +324,17 @@ impl<'a> Ctx<'a> {
     };
     match target {
       crate::ir::TouchingTarget::Edge => {
+        // 对齐旧版：用精灵包围盒（半尺寸按 size 百分比近似）跨舞台边缘判定，
+        // 而非只比中心坐标。
+        let hw = a.size / 2.0;
+        let hh = a.size / 2.0;
         let half_w = self.project.stage.width / 2.0;
         let half_h = self.project.stage.height / 2.0;
-        a.x <= -half_w || a.x >= half_w || a.y <= -half_h || a.y >= half_h
+        let left = a.x - hw;
+        let right = a.x + hw;
+        let bottom = a.y - hh;
+        let top = a.y + hh;
+        left <= -half_w || right >= half_w || bottom <= -half_h || top >= half_h
       }
       crate::ir::TouchingTarget::Mouse => {
         // 近似包围盒：以精灵 size 百分比折算半尺寸。

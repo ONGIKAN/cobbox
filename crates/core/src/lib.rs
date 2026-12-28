@@ -717,6 +717,57 @@ mod tests {
     assert_eq!(named.2, VariableValue::Text("init".to_string()));
   }
 
+  // ── M2：Touching Edge 按包围盒跨边判定（对齐旧版） ──
+
+  #[test]
+  fn touching_edge_uses_sprite_bounding_box() {
+    // 舞台 960×540（半宽 480 / 半高 270），精灵 size 100（半尺寸 50）。
+    let mut project = sample_project();
+    project.sprites[0].size = 100.0;
+
+    let edge_expr = IRExpr::Touching {
+      target: crate::ir::TouchingTarget::Edge,
+    };
+    let script = CompiledScript {
+      sprite_id: "sprite_cat".to_string(),
+      hat: Hat::Flag,
+      body: vec![IRNode::SetVar {
+        var_id: "var_score".to_string(),
+        value: edge_expr.clone(),
+      }],
+    };
+
+    // 中心距边缘 10px，但包围盒右缘 520 已越过 480：应判为碰到边缘。
+    project.sprites[0].x = 470.0;
+    project.sprites[0].y = 0.0;
+    project.scripts = vec![script.clone()];
+    let mut near = runtime::Runtime::new(project.clone());
+    near.start();
+    for _ in 0..5 {
+      near.advance(runtime::FIXED_DT_MS);
+    }
+    assert_eq!(
+      near.variable("var_score"),
+      Some(&VariableValue::Number(1.0)),
+      "包围盒跨边应判为碰到舞台边缘"
+    );
+
+    // 包围盒完全在舞台内：不应判为碰边。
+    project.sprites[0].x = 400.0;
+    project.sprites[0].y = 0.0;
+    project.scripts = vec![script];
+    let mut inside = runtime::Runtime::new(project);
+    inside.start();
+    for _ in 0..5 {
+      inside.advance(runtime::FIXED_DT_MS);
+    }
+    assert_eq!(
+      inside.variable("var_score"),
+      Some(&VariableValue::Number(0.0)),
+      "包围盒未跨边不应判为碰到边缘"
+    );
+  }
+
   // ── M3：快照造型素材解析 + 不可见角色剔除 ──
 
   #[test]
