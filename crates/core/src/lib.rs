@@ -663,6 +663,60 @@ mod tests {
     );
   }
 
+  // ── M2：对齐旧版运行时公开 API：setSpritePosition / getVariables ──
+
+  #[test]
+  fn set_sprite_position_updates_state() {
+    let runtime = runtime::Runtime::new(sample_project());
+    let mut runtime = runtime;
+    runtime.set_sprite_position("sprite_cat", 120.0, -40.0);
+    let state = runtime.sprite_state("sprite_cat").expect("角色存在");
+    assert_eq!(state.x, 120.0);
+    assert_eq!(state.y, -40.0);
+
+    // 不存在的角色：静默忽略，不报错。
+    runtime.set_sprite_position("missing", 999.0, 999.0);
+    assert!(runtime.sprite_state("missing").is_none());
+  }
+
+  #[test]
+  fn variable_list_reads_back_current_values() {
+    let mut project = sample_project();
+    project.variables.push(VariableDef {
+      id: "var_named".to_string(),
+      name: "命名变量".to_string(),
+      value: VariableValue::Text("init".to_string()),
+    });
+    project.scripts = vec![CompiledScript {
+      sprite_id: "sprite_cat".to_string(),
+      hat: Hat::Flag,
+      body: vec![IRNode::ChangeVar {
+        var_id: "var_score".to_string(),
+        value: num(8.0),
+      }],
+    }];
+    let mut runtime = runtime::Runtime::new(project);
+    runtime.start();
+    for _ in 0..5 {
+      runtime.advance(runtime::FIXED_DT_MS);
+    }
+
+    let list = runtime.variable_list();
+    assert_eq!(list.len(), 2);
+    let score = list
+      .iter()
+      .find(|(id, _, _)| id == "var_score")
+      .expect("变量在列表中");
+    assert_eq!(score.1, "分数");
+    assert_eq!(score.2, VariableValue::Number(8.0));
+    let named = list
+      .iter()
+      .find(|(id, _, _)| id == "var_named")
+      .expect("命名变量在列表中");
+    assert_eq!(named.1, "命名变量");
+    assert_eq!(named.2, VariableValue::Text("init".to_string()));
+  }
+
   // ── M3：快照造型素材解析 + 不可见角色剔除 ──
 
   #[test]

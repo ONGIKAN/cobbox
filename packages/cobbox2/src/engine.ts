@@ -17,6 +17,7 @@ import type {
   RenderItem,
   RotationStyle,
   SpriteStateView,
+  VariableEntryView,
   VariableView,
   VisualSnapshot,
 } from './types';
@@ -30,7 +31,9 @@ export interface CobBoxEngineLike {
   visuals_json(): string;
   set_input_json(input_json: string): void;
   variable_json(id: string): string;
+  variables_json(): string;
   sprite_state_json(id: string): string;
+  set_sprite_position(id: string, x: number, y: number): void;
 
   apply_force(id: string, fx: number, fy: number): void;
   apply_impulse(id: string, ix: number, iy: number): void;
@@ -204,6 +207,23 @@ export class WasmEngine {
     if (raw === '' || raw === 'null') return null;
     const parsed = JSON.parse(raw) as { type?: string; value?: VariableView['value'] };
     return { type: parsed.type === 'text' ? 'text' : 'number', value: parsed.value ?? 0 };
+  }
+
+  /** 读取全部工程变量（id / 名称 / 当前值），对齐旧版 `getVariables()` */
+  variables(): VariableEntryView[] {
+    const parsed = asRecord(this.glue.variables_json());
+    const list = Array.isArray(parsed) ? (parsed as Record<string, unknown>[]) : [];
+    return list.map((entry) => ({
+      id: String(entry.id ?? ''),
+      name: String(entry.name ?? ''),
+      type: entry.type === 'text' ? 'text' : 'number',
+      value: (entry.value as VariableEntryView['value']) ?? 0,
+    }));
+  }
+
+  /** 直接触摸模式下把角色拖到舞台坐标 */
+  setSpritePosition(id: string, x: number, y: number): void {
+    this.glue.set_sprite_position(id, x, y);
   }
 
   /** 读取角色运行时状态快照；不存在返回 null */

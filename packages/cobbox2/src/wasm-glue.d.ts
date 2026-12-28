@@ -48,6 +48,12 @@ declare module '@cobbox2/wasm-glue' {
     /** 读取工程变量；不存在时胶水返回 `"null"` 字符串 */
     variable_json(id: string): string;
 
+    /** 读取全部工程变量（id / 名称 / 当前值）JSON 数组字符串 */
+    variables_json(): string;
+
+    /** 直接触摸模式下把角色拖到舞台坐标 */
+    set_sprite_position(id: string, x: number, y: number): void;
+
     /** 读取角色运行时状态快照；不存在时胶水返回 `"null"` 字符串 */
     sprite_state_json(id: string): string;
 

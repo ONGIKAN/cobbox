@@ -35,6 +35,11 @@ export class Sprite {
     return this.current()?.visible ?? false;
   }
 
+  /** 直接触摸模式下把角色拖到舞台坐标 */
+  setPosition(x: number, y: number): void {
+    this.engine.setSpritePosition(this.id, x, y);
+  }
+
   /** 与另一角色是否接触（目标可传角色 id 或 Sprite 实例） */
   touching(other: Sprite | string): boolean {
     const otherId = typeof other === 'string' ? other : other.id;

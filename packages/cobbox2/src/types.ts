@@ -275,6 +275,14 @@ export interface VariableView {
   value: VariableValue;
 }
 
+/** 变量列表条目对外视图（id + 名称 + 值），对齐旧版 `getVariables()` */
+export interface VariableEntryView {
+  id: string;
+  name: string;
+  type: 'number' | 'text';
+  value: VariableValue;
+}
+
 /** 碰撞层对外视图 */
 export interface CollisionGroupsView {
   memberships: number;

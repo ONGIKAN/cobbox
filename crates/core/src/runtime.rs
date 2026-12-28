@@ -1092,6 +1092,32 @@ impl Runtime {
     self.variables.get(id)
   }
 
+  /// 直接触摸模式下由引擎把角色拖到舞台坐标（对齐旧版 `setSpritePosition`）；
+  /// 角色不存在时静默忽略。
+  pub fn set_sprite_position(&mut self, id: &str, x: f32, y: f32) {
+    if let Some(sprite) = self.sprites.get_mut(id) {
+      sprite.x = x;
+      sprite.y = y;
+    }
+  }
+
+  /// 工程变量快照（id / 名称 / 当前值），对齐旧版 `getVariables()`；
+  /// 运行时缺失的变量按旧版语义兜底为数值 0。
+  pub fn variable_list(&self) -> Vec<(String, String, VariableValue)> {
+    self.project
+      .variables
+      .iter()
+      .map(|v| {
+        let value = self
+          .variables
+          .get(&v.id)
+          .cloned()
+          .unwrap_or(VariableValue::Number(0.0));
+        (v.id.clone(), v.name.clone(), value)
+      })
+      .collect()
+  }
+
   pub fn stage(&self) -> &crate::model::StageDef {
     &self.project.stage
   }

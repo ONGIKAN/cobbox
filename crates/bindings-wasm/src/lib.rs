@@ -28,6 +28,16 @@ struct VariableView {
   value: serde_json::Value,
 }
 
+/// 变量列表条目对外视图：在 [`VariableView`] 基础上附带 id 与名称。
+#[derive(Serialize)]
+struct VariableEntryView {
+  id: String,
+  name: String,
+  #[serde(rename = "type")]
+  kind: &'static str,
+  value: serde_json::Value,
+}
+
 /// 碰撞组对外视图：碰撞层归属与可碰撞过滤位掩码。
 #[derive(Serialize)]
 struct CollisionGroupsView {
@@ -134,6 +144,35 @@ impl CobBoxEngine {
       },
     };
     serde_json::to_string(&view).map_err(|e| e.to_string())
+  }
+
+  /// 读取全部工程变量（id / 名称 / 当前值），对齐旧版 `getVariables()`。
+  pub fn variables_json(&self) -> Result<String, String> {
+    let entries: Vec<VariableEntryView> = self
+      .runtime
+      .variable_list()
+      .into_iter()
+      .map(|(id, name, value)| match value {
+        VariableValue::Number(n) => VariableEntryView {
+          id,
+          name,
+          kind: "number",
+          value: serde_json::Value::from(n),
+        },
+        VariableValue::Text(s) => VariableEntryView {
+          id,
+          name,
+          kind: "text",
+          value: serde_json::Value::from(s.as_str()),
+        },
+      })
+      .collect();
+    serde_json::to_string(&entries).map_err(|e| e.to_string())
+  }
+
+  /// 直接触摸模式下把角色拖到舞台坐标（对齐旧版 `setSpritePosition`）。
+  pub fn set_sprite_position(&mut self, id: &str, x: f32, y: f32) {
+    self.runtime.set_sprite_position(id, x, y);
   }
 
   /// 读取角色运行时状态快照（JSON）；角色不存在返回空结果。
