@@ -19,6 +19,7 @@ import type {
   SpriteStateView,
   VariableEntryView,
   VariableView,
+  VelocityView,
   VisualSnapshot,
 } from './types';
 
@@ -50,6 +51,7 @@ export interface CobBoxEngineLike {
   is_ccd(id: string): boolean;
   set_collision_groups(id: string, memberships: number, filter: number): void;
   collision_groups_json(id: string): string;
+  velocity_json(id: string): string;
 
   add_revolute_joint(
     body_a: string,
@@ -237,6 +239,18 @@ export class WasmEngine {
 
   touching(a: string, b: string): boolean {
     return this.glue.touching(a, b);
+  }
+
+  /** 读取刚体速度（线速度像素/秒 + 角速度弧度/秒）；刚体不存在返回 null */
+  velocity(id: string): VelocityView | null {
+    const raw = this.glue.velocity_json(id);
+    if (raw === '' || raw === 'null') return null;
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    return {
+      vx: num(parsed.vx),
+      vy: num(parsed.vy),
+      angvel: num(parsed.angvel),
+    };
   }
 
   applyForce(id: string, fx: number, fy: number): void {

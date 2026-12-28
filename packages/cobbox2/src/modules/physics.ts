@@ -3,7 +3,7 @@
  */
 
 import type { WasmEngine } from '../engine';
-import type { BodyType, CollisionGroupsView } from '../types';
+import type { BodyType, CollisionGroupsView, VelocityView } from '../types';
 
 export class Physics {
   constructor(private readonly engine: WasmEngine) {}
@@ -48,6 +48,11 @@ export class Physics {
 
   collisionGroups(id: string): CollisionGroupsView {
     return this.engine.collisionGroups(id);
+  }
+
+  /** 读取刚体速度（线速度像素/秒 + 角速度弧度/秒）；刚体不存在返回 null */
+  velocity(id: string): VelocityView | null {
+    return this.engine.velocity(id);
   }
 
   // ── 五类关节：创建 / 查询 / 移除 ──

@@ -289,6 +289,13 @@ export interface CollisionGroupsView {
   filter: number;
 }
 
+/** 刚体速度对外视图：线速度（像素/秒）+ 角速度（弧度/秒） */
+export interface VelocityView {
+  vx: number;
+  vy: number;
+  angvel: number;
+}
+
 /**
  * Rust `InputState` 反序列化所消费的 JSON 形态。
  * 键名保持 Rust snake_case（Rust 侧该结构未配 camelCase 别名），边界对齐。

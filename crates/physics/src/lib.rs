@@ -125,6 +125,14 @@ impl PhysicsWorld {
     Some((t.x * PPM, t.y * PPM))
   }
 
+  /// 读取刚体速度：返回 (vx, vy) 像素/秒与角速度 angvel 弧度/秒；刚体不存在返回 None。
+  pub fn velocity(&self, id: &str) -> Option<(f32, f32, f32)> {
+    let handles = self.bodies.get(id)?;
+    let body = self.world.bodies.get(handles.body)?;
+    let linvel = body.linvel();
+    Some((linvel.x * PPM, linvel.y * PPM, body.angvel()))
+  }
+
   /// 施加作用力。rapier 0.36 未暴露持续力 API，这里按单步冲量等效施加（Scratch 像素力）。
   pub fn apply_force(&mut self, id: &str, fx: f32, fy: f32) {
     self.apply_impulse(id, fx, fy);
@@ -562,6 +570,10 @@ impl BackendHook for PhysicsHook {
     self.physics.touching(a, b)
   }
 
+  fn velocity(&self, id: &str) -> Option<(f32, f32, f32)> {
+    self.physics.velocity(id)
+  }
+
   fn set_body_type(&mut self, id: &str, body_type: BodyType) {
     self.physics.set_body_type(id, body_type);
   }
@@ -782,6 +794,19 @@ mod tests {
     assert!(!physics.is_ccd("missing"));
     physics.set_ccd("missing", true);
     assert!(!physics.is_ccd("missing"));
+  }
+
+  #[test]
+  fn velocity_readback_after_set_velocity() {
+    let mut physics = PhysicsWorld::new(0.0); // 零重力，避免速度被重力污染
+    physics.add_body("a", &sample_def(BodyType::Dynamic), 0.0, 0.0, 40.0, 40.0);
+    physics.set_velocity("a", 120.0, -60.0);
+    let (vx, vy, angvel) = physics.velocity("a").expect("刚体存在");
+    assert!((vx - 120.0).abs() < 1e-2, "vx 回读应接近 120：{vx}");
+    assert!((vy + 60.0).abs() < 1e-2, "vy 回读应接近 -60：{vy}");
+    assert!(angvel.abs() < 1e-3, "无扭矩冲量下角速度应≈0：{angvel}");
+    // 不存在的刚体返回 None，不报错。
+    assert!(physics.velocity("missing").is_none());
   }
 
   #[test]

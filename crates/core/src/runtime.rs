@@ -151,6 +151,10 @@ pub trait BackendHook {
   fn touching(&self, _a: &str, _b: &str) -> bool {
     false
   }
+  /// 读取刚体线速度（像素/秒）与角速度（弧度/秒）；刚体不存在返回 None（默认 None）
+  fn velocity(&self, _id: &str) -> Option<(f32, f32, f32)> {
+    None
+  }
 }
 
 /// 空后端（默认；不做物理与渲染）

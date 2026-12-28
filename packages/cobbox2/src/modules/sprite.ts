@@ -3,7 +3,7 @@
  */
 
 import type { WasmEngine } from '../engine';
-import type { BodyType, RenderItem } from '../types';
+import type { BodyType, RenderItem, VelocityView } from '../types';
 
 export class Sprite {
   constructor(
@@ -44,6 +44,11 @@ export class Sprite {
   touching(other: Sprite | string): boolean {
     const otherId = typeof other === 'string' ? other : other.id;
     return this.engine.touching(this.id, otherId);
+  }
+
+  /** 刚体速度（线速度像素/秒 + 角速度弧度/秒）；刚体不存在返回 null */
+  velocity(): VelocityView | null {
+    return this.engine.velocity(this.id);
   }
 
   // ── 物理操作转发 ──

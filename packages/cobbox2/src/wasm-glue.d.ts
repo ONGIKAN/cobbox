@@ -76,6 +76,8 @@ declare module '@cobbox2/wasm-glue' {
     set_collision_groups(id: string, memberships: number, filter: number): void;
     /** 读取碰撞层归属与过滤位掩码 JSON（CollisionGroupsView 序列化字符串） */
     collision_groups_json(id: string): string;
+    /** 读取刚体速度 JSON（VelocityView 序列化字符串）；刚体不存在返回 `"null"` 字符串 */
+    velocity_json(id: string): string;
 
     // ── 关节操作（五类） ──
     add_revolute_joint(

@@ -45,6 +45,14 @@ struct CollisionGroupsView {
   filter: u32,
 }
 
+/// 刚体速度对外视图：线速度（像素/秒）+ 角速度（弧度/秒）。
+#[derive(Serialize)]
+struct VelocityView {
+  vx: f32,
+  vy: f32,
+  angvel: f32,
+}
+
 fn parse_body_type(raw: &str) -> Result<BodyType, String> {
   match raw {
     "static" => Ok(BodyType::Static),
@@ -116,6 +124,15 @@ impl CobBoxEngine {
 
   pub fn touching(&self, a: &str, b: &str) -> bool {
     self.runtime.hook().touching(a, b)
+  }
+
+  /// 读取刚体速度（线速度像素/秒 + 角速度弧度/秒）；刚体不存在返回 null。
+  pub fn velocity_json(&self, id: &str) -> Result<String, String> {
+    let Some((vx, vy, angvel)) = self.runtime.hook().velocity(id) else {
+      return Ok("null".to_string());
+    };
+    let view = VelocityView { vx, vy, angvel };
+    serde_json::to_string(&view).map_err(|e| e.to_string())
   }
 
   // ── 输入注入与状态读取 ──
