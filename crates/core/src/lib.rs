@@ -304,6 +304,20 @@ mod tests {
     }
   }
 
+  /// 刚体注册记录 Hook：标记角色是否已注册刚体，接触结果由后端报告。
+  struct BodyContactRecorder {
+    has_body: bool,
+    contacted: bool,
+  }
+  impl runtime::BackendHook for BodyContactRecorder {
+    fn has_body(&self, _id: &str) -> bool {
+      self.has_body
+    }
+    fn touching(&self, _a: &str, _b: &str) -> bool {
+      self.contacted
+    }
+  }
+
   #[test]
   fn physics_nodes_forward_to_backend_hook() {
     let mut project = sample_project();
@@ -874,7 +888,10 @@ mod tests {
         value: touching_expr.clone(),
       }],
     }];
-    let hook = Box::new(TouchingRecorder { contacted: true });
+    let hook = Box::new(BodyContactRecorder {
+      has_body: true,
+      contacted: true,
+    });
     let mut runtime = runtime::Runtime::with_hook(project, hook);
     runtime.start();
     for _ in 0..5 {
@@ -906,6 +923,133 @@ mod tests {
     assert_eq!(
       runtime2.variable("var_score"),
       Some(&VariableValue::Number(0.0))
+    );
+  }
+
+  // ── M2：无刚体角色走 core AABB 兜底接触判定（对齐旧版） ──
+
+  fn other_sprite(id: &str, x: f32, y: f32) -> SpriteDef {
+    SpriteDef {
+      id: id.to_string(),
+      name: "对方".to_string(),
+      x,
+      y,
+      rotation: 90.0,
+      size: 100.0,
+      visible: true,
+      z_index: 0,
+      rotation_style: RotationStyle::AllAround,
+      group_id: None,
+      costumes: vec![],
+      sounds: vec![],
+      physics: None,
+    }
+  }
+
+  #[test]
+  fn aabb_fallback_overlapping_sprites_contact() {
+    let mut project = sample_project();
+    project.sprites.push(other_sprite("other", -180.0, -60.0));
+    let touching_expr = IRExpr::Touching {
+      target: crate::ir::TouchingTarget::Sprite {
+        sprite_id: "other".to_string(),
+      },
+    };
+    project.scripts = vec![CompiledScript {
+      sprite_id: "sprite_cat".to_string(),
+      hat: Hat::Flag,
+      body: vec![IRNode::SetVar {
+        var_id: "var_score".to_string(),
+        value: touching_expr,
+      }],
+    }];
+    // NullHook：两角色均无刚体，走 core AABB 兜底；同位置重叠应判接触。
+    let mut runtime = runtime::Runtime::new(project);
+    runtime.start();
+    for _ in 0..5 {
+      runtime.advance(runtime::FIXED_DT_MS);
+    }
+    assert_eq!(
+      runtime.variable("var_score"),
+      Some(&VariableValue::Number(1.0))
+    );
+  }
+
+  #[test]
+  fn aabb_fallback_separated_sprites_do_not_contact() {
+    let mut project = sample_project();
+    project.sprites.push(other_sprite("other", 320.0, 200.0));
+    let touching_expr = IRExpr::Touching {
+      target: crate::ir::TouchingTarget::Sprite {
+        sprite_id: "other".to_string(),
+      },
+    };
+    project.scripts = vec![CompiledScript {
+      sprite_id: "sprite_cat".to_string(),
+      hat: Hat::Flag,
+      body: vec![IRNode::SetVar {
+        var_id: "var_score".to_string(),
+        value: touching_expr,
+      }],
+    }];
+    let mut runtime = runtime::Runtime::new(project);
+    runtime.start();
+    for _ in 0..5 {
+      runtime.advance(runtime::FIXED_DT_MS);
+    }
+    assert_eq!(
+      runtime.variable("var_score"),
+      Some(&VariableValue::Number(0.0))
+    );
+  }
+
+  #[test]
+  fn registered_bodies_delegate_contact_to_hook() {
+    let mut project = sample_project();
+    // 两角色相距很远（AABB 不重叠），但后端报告接触：已注册刚体时以后端为准。
+    project.sprites.push(other_sprite("other", 320.0, 200.0));
+    let touching_expr = IRExpr::Touching {
+      target: crate::ir::TouchingTarget::Sprite {
+        sprite_id: "other".to_string(),
+      },
+    };
+    project.scripts = vec![CompiledScript {
+      sprite_id: "sprite_cat".to_string(),
+      hat: Hat::Flag,
+      body: vec![IRNode::SetVar {
+        var_id: "var_score".to_string(),
+        value: touching_expr,
+      }],
+    }];
+
+    let hook = Box::new(BodyContactRecorder {
+      has_body: true,
+      contacted: true,
+    });
+    let mut runtime = runtime::Runtime::with_hook(project.clone(), hook);
+    runtime.start();
+    for _ in 0..5 {
+      runtime.advance(runtime::FIXED_DT_MS);
+    }
+    assert_eq!(
+      runtime.variable("var_score"),
+      Some(&VariableValue::Number(1.0)),
+      "已注册刚体：后端报告接触应判接触（不被 AABB 兜底覆盖）"
+    );
+
+    let hook2 = Box::new(BodyContactRecorder {
+      has_body: true,
+      contacted: false,
+    });
+    let mut runtime2 = runtime::Runtime::with_hook(project, hook2);
+    runtime2.start();
+    for _ in 0..5 {
+      runtime2.advance(runtime::FIXED_DT_MS);
+    }
+    assert_eq!(
+      runtime2.variable("var_score"),
+      Some(&VariableValue::Number(0.0)),
+      "已注册刚体：后端报告未接触应判未接触"
     );
   }
 }

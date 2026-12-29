@@ -151,6 +151,11 @@ pub trait BackendHook {
   fn touching(&self, _a: &str, _b: &str) -> bool {
     false
   }
+  /// 角色是否已在物理世界注册刚体（默认 false；物理后端覆盖）。
+  /// 未注册刚体的角色走 core AABB 兜底接触判定，不进入 rapier 接触图路径。
+  fn has_body(&self, _id: &str) -> bool {
+    false
+  }
   /// 读取刚体线速度（像素/秒）与角速度（弧度/秒）；刚体不存在返回 None（默认 None）
   fn velocity(&self, _id: &str) -> Option<(f32, f32, f32)> {
     None
@@ -353,9 +358,27 @@ impl<'a> Ctx<'a> {
         if !target.visible {
           return false;
         }
-        self.hook.touching(sprite_id, other)
+        // 双方都已注册物理刚体：接触判定交后端（rapier 接触图 ∪ 交集图）。
+        // 任一方无刚体：旧版运行时用 adapter 尺寸做 AABB 重叠；core 以 size% 折算近似半尺寸兜底。
+        if self.hook.has_body(sprite_id) && self.hook.has_body(other) {
+          self.hook.touching(sprite_id, other)
+        } else {
+          Self::aabb_overlap(a, target)
+        }
       }
     }
+  }
+
+  /// 近似 AABB 重叠判定：半尺寸按 size% 折算为正方形（无 adapter 精确精灵尺寸）。
+  fn aabb_overlap(a: &SpriteState, b: &SpriteState) -> bool {
+    let a_hw = a.size / 2.0;
+    let a_hh = a.size / 2.0;
+    let b_hw = b.size / 2.0;
+    let b_hh = b.size / 2.0;
+    !(a.x + a_hw < b.x - b_hw
+      || a.x - a_hw > b.x + b_hw
+      || a.y + a_hh < b.y - b_hh
+      || a.y - a_hh > b.y + b_hh)
   }
 
   fn exec_node(&mut self, sprite_id: &str, node: &IRNode) -> NodeSignal {

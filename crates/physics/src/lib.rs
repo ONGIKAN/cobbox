@@ -570,6 +570,10 @@ impl BackendHook for PhysicsHook {
     self.physics.touching(a, b)
   }
 
+  fn has_body(&self, id: &str) -> bool {
+    self.physics.has_body(id)
+  }
+
   fn velocity(&self, id: &str) -> Option<(f32, f32, f32)> {
     self.physics.velocity(id)
   }
