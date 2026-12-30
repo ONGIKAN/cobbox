@@ -349,6 +349,79 @@ mod tests {
     assert_eq!(recorder.velocities[0], (5.0, 2.0));
   }
 
+  /// 适配器类积木记录 Hook：记录 say / 音效 / 音量 / 可拖动转发。
+  #[derive(Default)]
+  struct AdapterRecorder {
+    says: Vec<(String, String, f32)>,
+    sounds: Vec<String>,
+    stop_sounds: u32,
+    volumes: Vec<f32>,
+    draggable: Vec<(String, bool)>,
+  }
+  struct AdapterRecordingHook {
+    rec: std::rc::Rc<std::cell::RefCell<AdapterRecorder>>,
+  }
+  impl runtime::BackendHook for AdapterRecordingHook {
+    fn say(&mut self, sprite_id: &str, text: &str, seconds: f32) {
+      self.rec
+        .borrow_mut()
+        .says
+        .push((sprite_id.to_string(), text.to_string(), seconds));
+    }
+    fn play_sound(&mut self, sound_id: &str) {
+      self.rec.borrow_mut().sounds.push(sound_id.to_string());
+    }
+    fn stop_sounds(&mut self) {
+      self.rec.borrow_mut().stop_sounds += 1;
+    }
+    fn set_volume(&mut self, percent: f32) {
+      self.rec.borrow_mut().volumes.push(percent);
+    }
+    fn set_draggable(&mut self, sprite_id: &str, value: bool) {
+      self.rec
+        .borrow_mut()
+        .draggable
+        .push((sprite_id.to_string(), value));
+    }
+  }
+
+  #[test]
+  fn adapter_nodes_forward_to_backend_hook() {
+    let mut project = sample_project();
+    project.scripts = vec![CompiledScript {
+      sprite_id: "sprite_cat".to_string(),
+      hat: Hat::Flag,
+      body: vec![
+        IRNode::Say {
+          text: IRExpr::Const {
+            value: ConstValue::Text("你好".to_string()),
+          },
+          seconds: num(2.0),
+        },
+        IRNode::PlaySound {
+          sound_id: "snd_coin".to_string(),
+        },
+        IRNode::StopSounds,
+        IRNode::SetVolume { percent: num(80.0) },
+        IRNode::SetDraggable { value: true },
+      ],
+    }];
+    let rec = std::rc::Rc::new(std::cell::RefCell::new(AdapterRecorder::default()));
+    let hook = Box::new(AdapterRecordingHook { rec: rec.clone() });
+    let mut runtime = runtime::Runtime::with_hook(project, hook);
+    runtime.start();
+    for _ in 0..5 {
+      runtime.advance(runtime::FIXED_DT_MS);
+    }
+    let recorder = rec.borrow();
+    assert_eq!(recorder.says.len(), 1);
+    assert_eq!(recorder.says[0], ("sprite_cat".to_string(), "你好".to_string(), 2.0));
+    assert_eq!(recorder.sounds, vec!["snd_coin".to_string()]);
+    assert_eq!(recorder.stop_sounds, 1);
+    assert_eq!(recorder.volumes, vec![80.0]);
+    assert_eq!(recorder.draggable, vec![("sprite_cat".to_string(), true)]);
+  }
+
   /// 刚体注册 + 物理步进记录 Hook：记录 add_body 入参与 step_physics 步长。
   #[derive(Default)]
   struct BodyRecorder {

@@ -160,6 +160,16 @@ pub trait BackendHook {
   fn velocity(&self, _id: &str) -> Option<(f32, f32, f32)> {
     None
   }
+  /// 气泡 / 台词：通知适配器在角色上方展示文本（默认 no-op；前端适配器接入后覆盖）
+  fn say(&mut self, _sprite_id: &str, _text: &str, _seconds: f32) {}
+  /// 播放指定音效（默认 no-op；`sound_id` 为工程内音效定义 id）
+  fn play_sound(&mut self, _sound_id: &str) {}
+  /// 停止全部音效（默认 no-op）
+  fn stop_sounds(&mut self) {}
+  /// 设置音量百分比（0–100，默认 no-op）
+  fn set_volume(&mut self, _percent: f32) {}
+  /// 设置角色是否可被直接拖动（默认 no-op）
+  fn set_draggable(&mut self, _sprite_id: &str, _value: bool) {}
 }
 
 /// 空后端（默认；不做物理与渲染）
@@ -685,12 +695,33 @@ impl<'a> Ctx<'a> {
         self.hook.set_gravity_scale(sprite_id, scale);
         NodeSignal::Continue
       }
-      // ── 适配器 / 音频 / 气泡类：core 无对应后端，本轮占位（M3 接入） ──
-      IRNode::Say { .. }
-      | IRNode::PlaySound { .. }
-      | IRNode::StopSounds
-      | IRNode::SetVolume { .. }
-      | IRNode::SetDraggable { .. } => NodeSignal::Continue,
+      // ── 适配器 / 音频 / 气泡类：经后端 Hook 转发（默认 no-op，前端适配器接入后覆盖） ──
+      IRNode::Say { text, seconds } => {
+        let text = match self.eval(sprite_id, text) {
+          EvalValue::Text(s) => s,
+          EvalValue::Number(n) => format!("{n}"),
+        };
+        let seconds = self.num(sprite_id, seconds);
+        self.hook.say(sprite_id, &text, seconds);
+        NodeSignal::Continue
+      }
+      IRNode::PlaySound { sound_id } => {
+        self.hook.play_sound(sound_id);
+        NodeSignal::Continue
+      }
+      IRNode::StopSounds => {
+        self.hook.stop_sounds();
+        NodeSignal::Continue
+      }
+      IRNode::SetVolume { percent } => {
+        let percent = self.num(sprite_id, percent);
+        self.hook.set_volume(percent);
+        NodeSignal::Continue
+      }
+      IRNode::SetDraggable { value } => {
+        self.hook.set_draggable(sprite_id, *value);
+        NodeSignal::Continue
+      }
     }
   }
 }
