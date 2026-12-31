@@ -14,8 +14,8 @@ import type { RenderItem, RotationStyle, StageDef } from '@cobbox/cobbox2';
 // Phaser 4 中 Circle Shape 由 GameObjects.Arc 承载（scene.add.circle 返回 Arc）
 type PreviewObject = Phaser.GameObjects.Rectangle | Phaser.GameObjects.Arc;
 
-/** 基准尺寸：item.size = 100 时占位图形边长 / 直径（px） */
-const BASE_SIZE = 40;
+/** 基准尺寸：item.size = 100 时占位图形边长 / 直径（px）；命中测试半尺寸口径与预览绘制保持一致 */
+export const PREVIEW_BASE_SIZE = 40;
 const PLAYER_COLOR = 0x2f7ed8;
 const COIN_COLOR = 0xffd23f;
 const SCENE_KEY = 'editor2-stage';
@@ -81,9 +81,9 @@ export class StagePreview {
       obj.setDepth(item.zIndex);
 
       if (obj instanceof Phaser.GameObjects.Rectangle) {
-        obj.setSize(BASE_SIZE * factor, BASE_SIZE * factor);
+        obj.setSize(PREVIEW_BASE_SIZE * factor, PREVIEW_BASE_SIZE * factor);
       } else {
-        obj.setRadius((BASE_SIZE / 2) * factor);
+        obj.setRadius((PREVIEW_BASE_SIZE / 2) * factor);
       }
       this.applyDirection(obj, item.direction, item.rotationStyle);
     }
@@ -112,9 +112,9 @@ export class StagePreview {
     const x = stage.width / 2 + item.x;
     const y = stage.height / 2 - item.y;
     if (isCoin(item)) {
-      return scene.add.circle(x, y, (BASE_SIZE / 2) * factor, COIN_COLOR);
+      return scene.add.circle(x, y, (PREVIEW_BASE_SIZE / 2) * factor, COIN_COLOR);
     }
-    return scene.add.rectangle(x, y, BASE_SIZE * factor, BASE_SIZE * factor, PLAYER_COLOR);
+    return scene.add.rectangle(x, y, PREVIEW_BASE_SIZE * factor, PREVIEW_BASE_SIZE * factor, PLAYER_COLOR);
   }
 
   /**

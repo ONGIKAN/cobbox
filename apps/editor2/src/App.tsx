@@ -35,7 +35,7 @@ export function App() {
 
     const preview = new StagePreview();
     previewRef.current = preview;
-    const host = new EngineHost(preview, {
+    const host = new EngineHost(preview, stageHost, {
       onRunningChange: setRunning,
       onScore: setScore,
       onError: setError,

@@ -50,6 +50,11 @@ export class InputStateBuilder {
     return this;
   }
 
+  /** 读取后清除本帧边沿按下标志（对齐旧 adapter `getInput()` 返回后清 `mousePressed` 的口径） */
+  consumePressed(): void {
+    this.mousePressed = false;
+  }
+
   /** 序列化为 Rust `InputState` JSON 形态（snake_case 键名对齐后端） */
   toJson(): InputStateJson {
     return {
