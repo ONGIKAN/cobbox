@@ -13,7 +13,7 @@ pub mod runtime;
 mod tests {
   use super::*;
   use crate::ir::{
-    CompareOp, CompiledProject, CompiledScript, ConstValue, Hat, IRExpr, IRNode,
+    ArithOp, CompareOp, CompiledProject, CompiledScript, ConstValue, Hat, IRExpr, IRNode, LogicOp,
   };
   use model::*;
 
@@ -53,6 +53,12 @@ mod tests {
   fn num(n: f64) -> IRExpr {
     IRExpr::Const {
       value: ConstValue::Number(n),
+    }
+  }
+
+  fn text(s: &str) -> IRExpr {
+    IRExpr::Const {
+      value: ConstValue::Text(s.to_string()),
     }
   }
 
@@ -1124,5 +1130,256 @@ mod tests {
       Some(&VariableValue::Number(0.0)),
       "已注册刚体：后端报告未接触应判未接触"
     );
+  }
+
+  // ── M2：表达式与角色积木语义刻画（对齐旧版 runtime.ts，纯 core 单测） ──
+
+  fn push_var(project: &mut CompiledProject, id: &str, value: VariableValue) {
+    project
+      .variables
+      .push(VariableDef { id: id.to_string(), name: id.to_string(), value });
+  }
+
+  /// 构造工程、启动 flag 线程并推进指定帧数后返回运行时。
+  fn runtime_for(project: CompiledProject, frames: u32) -> runtime::Runtime {
+    let mut runtime = runtime::Runtime::new(project);
+    runtime.start();
+    for _ in 0..frames {
+      runtime.advance(runtime::FIXED_DT_MS);
+    }
+    runtime
+  }
+
+  fn compare(op: CompareOp, left: f64, right: f64) -> IRExpr {
+    IRExpr::Compare {
+      op,
+      left: Box::new(num(left)),
+      right: Box::new(num(right)),
+    }
+  }
+
+  #[test]
+  fn arith_div_zero_yields_zero_and_round_rounds() {
+    let mut project = sample_project();
+    push_var(&mut project, "v_div", VariableValue::Number(0.0));
+    push_var(&mut project, "v_round", VariableValue::Number(0.0));
+    project.scripts = vec![CompiledScript {
+      sprite_id: "sprite_cat".to_string(),
+      hat: Hat::Flag,
+      body: vec![
+        IRNode::SetVar {
+          var_id: "v_div".to_string(),
+          value: IRExpr::Arith {
+            op: ArithOp::Div,
+            left: Box::new(num(9.0)),
+            right: Box::new(num(0.0)),
+          },
+        },
+        IRNode::SetVar {
+          var_id: "v_round".to_string(),
+          value: IRExpr::Round {
+            value: Box::new(num(7.6)),
+          },
+        },
+      ],
+    }];
+    let runtime = runtime_for(project, 5);
+    assert_eq!(runtime.variable("v_div"), Some(&VariableValue::Number(0.0)));
+    assert_eq!(runtime.variable("v_round"), Some(&VariableValue::Number(8.0)));
+  }
+
+  #[test]
+  fn compare_expressions_evaluate_to_boolean() {
+    let mut project = sample_project();
+    push_var(&mut project, "v_gt", VariableValue::Number(0.0));
+    push_var(&mut project, "v_lt", VariableValue::Number(0.0));
+    push_var(&mut project, "v_eq", VariableValue::Number(0.0));
+    push_var(&mut project, "v_ne", VariableValue::Number(0.0));
+    project.scripts = vec![CompiledScript {
+      sprite_id: "sprite_cat".to_string(),
+      hat: Hat::Flag,
+      body: vec![
+        IRNode::SetVar {
+          var_id: "v_gt".to_string(),
+          value: compare(CompareOp::Gt, 5.0, 3.0),
+        },
+        IRNode::SetVar {
+          var_id: "v_lt".to_string(),
+          value: compare(CompareOp::Lt, 3.0, 5.0),
+        },
+        IRNode::SetVar {
+          var_id: "v_eq".to_string(),
+          value: compare(CompareOp::Eq, 3.0, 3.0),
+        },
+        IRNode::SetVar {
+          var_id: "v_ne".to_string(),
+          value: compare(CompareOp::Ne, 3.0, 5.0),
+        },
+      ],
+    }];
+    let runtime = runtime_for(project, 5);
+    assert_eq!(runtime.variable("v_gt"), Some(&VariableValue::Number(1.0)));
+    assert_eq!(runtime.variable("v_lt"), Some(&VariableValue::Number(1.0)));
+    assert_eq!(runtime.variable("v_eq"), Some(&VariableValue::Number(1.0)));
+    assert_eq!(runtime.variable("v_ne"), Some(&VariableValue::Number(1.0)));
+  }
+
+  #[test]
+  fn logic_and_or_not_expressions() {
+    let mut project = sample_project();
+    push_var(&mut project, "v_and", VariableValue::Number(0.0));
+    push_var(&mut project, "v_or", VariableValue::Number(0.0));
+    push_var(&mut project, "v_not", VariableValue::Number(0.0));
+    project.scripts = vec![CompiledScript {
+      sprite_id: "sprite_cat".to_string(),
+      hat: Hat::Flag,
+      body: vec![
+        IRNode::SetVar {
+          var_id: "v_and".to_string(),
+          value: IRExpr::Logic {
+            op: LogicOp::And,
+            left: Box::new(compare(CompareOp::Gt, 5.0, 3.0)),
+            right: Box::new(compare(CompareOp::Gt, 2.0, 1.0)),
+          },
+        },
+        IRNode::SetVar {
+          var_id: "v_or".to_string(),
+          value: IRExpr::Logic {
+            op: LogicOp::Or,
+            left: Box::new(compare(CompareOp::Gt, 3.0, 5.0)),
+            right: Box::new(compare(CompareOp::Gt, 1.0, 2.0)),
+          },
+        },
+        IRNode::SetVar {
+          var_id: "v_not".to_string(),
+          value: IRExpr::Not {
+            value: Box::new(compare(CompareOp::Gt, 1.0, 5.0)),
+          },
+        },
+      ],
+    }];
+    let runtime = runtime_for(project, 5);
+    assert_eq!(runtime.variable("v_and"), Some(&VariableValue::Number(1.0)));
+    assert_eq!(runtime.variable("v_or"), Some(&VariableValue::Number(0.0)));
+    assert_eq!(runtime.variable("v_not"), Some(&VariableValue::Number(1.0)));
+  }
+
+  #[test]
+  fn change_var_accumulates_number() {
+    let mut project = sample_project();
+    project.scripts = vec![CompiledScript {
+      sprite_id: "sprite_cat".to_string(),
+      hat: Hat::Flag,
+      body: vec![
+        IRNode::ChangeVar {
+          var_id: "var_score".to_string(),
+          value: num(2.0),
+        },
+        IRNode::ChangeVar {
+          var_id: "var_score".to_string(),
+          value: num(3.0),
+        },
+      ],
+    }];
+    let runtime = runtime_for(project, 5);
+    assert_eq!(runtime.variable("var_score"), Some(&VariableValue::Number(5.0)));
+  }
+
+  #[test]
+  fn change_var_parses_text_existing_variable() {
+    let mut project = sample_project();
+    project.scripts = vec![CompiledScript {
+      sprite_id: "sprite_cat".to_string(),
+      hat: Hat::Flag,
+      body: vec![
+        IRNode::SetVar {
+          var_id: "var_score".to_string(),
+          value: text("4"),
+        },
+        IRNode::ChangeVar {
+          var_id: "var_score".to_string(),
+          value: num(1.0),
+        },
+      ],
+    }];
+    let runtime = runtime_for(project, 5);
+    assert_eq!(runtime.variable("var_score"), Some(&VariableValue::Number(5.0)));
+  }
+
+  #[test]
+  fn change_x_change_y_adjust_position() {
+    let mut project = sample_project();
+    project.scripts = vec![CompiledScript {
+      sprite_id: "sprite_cat".to_string(),
+      hat: Hat::Flag,
+      body: vec![
+        IRNode::ChangeX { value: num(20.0) },
+        IRNode::ChangeY { value: num(-10.0) },
+      ],
+    }];
+    let runtime = runtime_for(project, 5);
+    let state = runtime.sprite_state("sprite_cat").expect("角色存在");
+    assert_eq!(state.x, -160.0);
+    assert_eq!(state.y, -70.0);
+  }
+
+  #[test]
+  fn turn_and_point_update_direction() {
+    let mut project = sample_project();
+    project.scripts = vec![CompiledScript {
+      sprite_id: "sprite_cat".to_string(),
+      hat: Hat::Flag,
+      body: vec![
+        IRNode::Turn { degrees: num(90.0) },
+        IRNode::Point { direction: num(0.0) },
+      ],
+    }];
+    let runtime = runtime_for(project, 5);
+    let state = runtime.sprite_state("sprite_cat").expect("角色存在");
+    assert_eq!(state.direction, 0.0);
+  }
+
+  #[test]
+  fn set_layer_moves_sprite_to_front_and_back() {
+    let mut project = sample_project();
+    project.scripts = vec![CompiledScript {
+      sprite_id: "sprite_cat".to_string(),
+      hat: Hat::Flag,
+      body: vec![
+        IRNode::SetLayer { front: true },
+        IRNode::SetLayer { front: false },
+      ],
+    }];
+    let runtime = runtime_for(project, 5);
+    let state = runtime.sprite_state("sprite_cat").expect("角色存在");
+    // 单角色：z 初始 2，前置 → 3；后置时 min/max 重算均为 3，后置 → 2
+    assert_eq!(state.z_index, 2);
+  }
+
+  #[test]
+  fn next_costume_cycles_through_costumes() {
+    let mut project = sample_project();
+    project.sprites[0].costumes = vec![
+      model::CostumeDef {
+        name: "a".to_string(),
+        asset_id: "a".to_string(),
+      },
+      model::CostumeDef {
+        name: "b".to_string(),
+        asset_id: "b".to_string(),
+      },
+    ];
+    project.scripts = vec![CompiledScript {
+      sprite_id: "sprite_cat".to_string(),
+      hat: Hat::Flag,
+      body: vec![
+        IRNode::NextCostume,
+        IRNode::NextCostume,
+      ],
+    }];
+    let runtime = runtime_for(project, 5);
+    let state = runtime.sprite_state("sprite_cat").expect("角色存在");
+    // 0 → 1 → 0 循环
+    assert_eq!(state.costume_index, 0);
   }
 }
