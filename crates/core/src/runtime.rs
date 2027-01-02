@@ -72,6 +72,10 @@ pub trait BackendHook {
   }
   /// 切换碰撞体为传感器 / 实体（默认空实现）
   fn set_sensor(&mut self, _id: &str, _sensor: bool) {}
+  /// 碰撞体是否为传感器；刚体不存在返回 false（默认 false）
+  fn is_sensor(&self, _id: &str) -> bool {
+    false
+  }
   /// 切换刚体连续碰撞检测 CCD（默认空实现）
   fn set_ccd(&mut self, _id: &str, _enabled: bool) {}
   /// 刚体 CCD 是否开启（默认 false）

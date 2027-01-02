@@ -230,6 +230,11 @@ impl CobBoxEngine {
     self.runtime.hook_mut().set_sensor(id, sensor);
   }
 
+  /// 碰撞体是否为传感器；刚体不存在返回 false。
+  pub fn is_sensor(&self, id: &str) -> bool {
+    self.runtime.hook().is_sensor(id)
+  }
+
   /// 切换刚体连续碰撞检测 CCD（true）/ 关闭（false）。
   pub fn set_ccd(&mut self, id: &str, enabled: bool) {
     self.runtime.hook_mut().set_ccd(id, enabled);

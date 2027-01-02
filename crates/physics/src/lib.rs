@@ -602,6 +602,10 @@ impl BackendHook for PhysicsHook {
     self.physics.set_sensor(id, sensor);
   }
 
+  fn is_sensor(&self, id: &str) -> bool {
+    self.physics.is_sensor(id)
+  }
+
   fn set_ccd(&mut self, id: &str, enabled: bool) {
     self.physics.set_ccd(id, enabled);
   }

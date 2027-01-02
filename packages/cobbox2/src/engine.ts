@@ -47,6 +47,7 @@ export interface CobBoxEngineLike {
   set_gravity_scale(id: string, scale: number): void;
   remove_body(id: string): boolean;
   set_sensor(id: string, sensor: boolean): void;
+  is_sensor(id: string): boolean;
   set_ccd(id: string, enabled: boolean): void;
   is_ccd(id: string): boolean;
   set_collision_groups(id: string, memberships: number, filter: number): void;
@@ -289,6 +290,10 @@ export class WasmEngine {
 
   setSensor(id: string, sensor: boolean): void {
     this.glue.set_sensor(id, sensor);
+  }
+
+  isSensor(id: string): boolean {
+    return this.glue.is_sensor(id);
   }
 
   setCcd(id: string, enabled: boolean): void {

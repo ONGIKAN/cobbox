@@ -34,6 +34,10 @@ export class Physics {
     this.engine.setSensor(id, sensor);
   }
 
+  isSensor(id: string): boolean {
+    return this.engine.isSensor(id);
+  }
+
   setCcd(id: string, enabled: boolean): void {
     this.engine.setCcd(id, enabled);
   }

@@ -71,6 +71,7 @@ declare module '@cobbox2/wasm-glue' {
     /** 移除角色刚体；返回是否确实移除了已存在的刚体 */
     remove_body(id: string): boolean;
     set_sensor(id: string, sensor: boolean): void;
+    is_sensor(id: string): boolean;
     set_ccd(id: string, enabled: boolean): void;
     is_ccd(id: string): boolean;
     set_collision_groups(id: string, memberships: number, filter: number): void;

@@ -85,6 +85,10 @@ export class Sprite {
     this.engine.setSensor(this.id, sensor);
   }
 
+  isSensor(): boolean {
+    return this.engine.isSensor(this.id);
+  }
+
   setCcd(enabled: boolean): void {
     this.engine.setCcd(this.id, enabled);
   }
